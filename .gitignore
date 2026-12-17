@@ -1,0 +1,6 @@
+.DS_Store
+/CloudPaw
+/CloudPaw.*
+/main.swift.*
+/dist/
+/build/

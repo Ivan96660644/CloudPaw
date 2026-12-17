@@ -1,0 +1,29 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+mkdir -p dist
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+app="$tmp/CloudPaw.app"
+mkdir -p "$app/Contents/MacOS"
+for cpu in arm64 x86_64; do
+  swiftc -module-cache-path "$TMPDIR/CloudPawModules" -target "$cpu-apple-macos13.0" -module-name CloudPaw -O main.swift -o "$tmp/$cpu"
+done
+lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/CloudPaw"
+cat > "$app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>CloudPaw</string>
+<key>CFBundleIdentifier</key><string>local.cloudpaw.pet</string>
+<key>CFBundleName</key><string>CloudPaw</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+PLIST
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+lipo -archs "$app/Contents/MacOS/CloudPaw"
+ditto -c -k --keepParent "$app" dist/CloudPaw-macOS.zip
