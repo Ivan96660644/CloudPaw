@@ -5,7 +5,7 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.1.0"
+let releaseVersion = "1.2.0"
 let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
 var checkingRelease=false
 func checkRelease(manual:Bool) {
@@ -52,7 +52,36 @@ web.setValue(false,forKey:"drawsBackground")
 cloudPawWindow.contentView!.addSubview(web)
 var outfit=defaults.integer(forKey:"accessory")
 var ink=defaults.bool(forKey:"inkCat")
+var salary=defaults.bool(forKey:"salaryCat")
 let inkCSS=#"""
+.payArt,#payProps{display:none}
+.salary .payArt,.styles button.payPick .payArt{display:inline}
+.salary .jelly,.styles .payPick .jelly,.styles .payPick .pen,.styles button:not(.payPick) .payArt{display:none}
+.salary #mouth,.salary #closed,.salary #lip{stroke:#513127}
+.salary #look,.salary #closed{stroke:#284d91}
+.salary #gaze{translate:0 -12px}
+.salary #features{translate:0 -12px}
+.salary .payTail{transform-origin:153px 181px;animation:payWag 2.1s ease-in-out infinite alternate}
+@keyframes payWag{from{transform:rotate(9deg)}to{transform:rotate(-14deg)}}
+.salary .mood #payProps{display:inline}
+.salary .mood.prop .payArms,.salary .mood.hat #gear{display:none}
+.salary #payProps *{transition:none}
+.salary .peek #payProps,.salary .mini #payProps{display:none}
+.salary .peek #gaze{translate:0 -7px}
+.salary #note span,.salary header,.salary .stats,.salary .wallet{background:#fff2d6;color:#583a2a}
+.salary .faces button,.salary .shop button,.salary .tile{background:#fff7ea;color:#563728}
+.salary h4,.salary strong,.salary i,.salary em,.salary .stats div,.salary small{color:#36548b}
+.salary .save,.salary .plus{background:#34558b;color:white}
+.salary .styles button.payPick.chosen{background:#fff1cd;color:#6a4029}
+.styles button.payPick svg{filter:none}
+#payProps g[transform]{transform-origin:0 0}
+.salary .nap #puff path,.salary .pull #puff path{stroke:#513127}
+.salary .nap #puff .closedPay,.salary .pull #puff .closedPay{stroke:#274c8c}
+.salary .payRun #breath{animation:payStep .32s ease-in-out infinite}
+.salary .payRun .payTail{animation-duration:.28s}
+.salary .payRun .payArms{transform-origin:112px 158px;animation:payStride .32s ease-in-out infinite}
+@keyframes payStep{50%{transform:translateY(-6px) scale(.98,1.03)}}
+@keyframes payStride{25%{transform:rotate(9deg)}75%{transform:rotate(-9deg)}}
 #gear>*{display:none}
 [data-wear="1"] #gear>:nth-child(1),[data-wear="2"] #gear>:nth-child(2),[data-wear="3"] #gear>:nth-child(3),[data-wear="4"] #gear>:nth-child(4),[data-wear="5"] #gear>:nth-child(5){display:inline}
 .ink #gear *{fill:white;stroke:#111}
@@ -71,8 +100,8 @@ let inkCSS=#"""
 .ink #closed,.ink #mouth{stroke:#111;stroke-width:4.6}
 .ink #symbol{filter:grayscale(1)}
 """#
-func themed(_ html:String,style:Bool=ink,wear:Int=outfit)->String{
-    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(style ? "ink":"")\"><head><style>"+inkCSS+"</style>"+html
+func themed(_ html:String,style:Bool=ink,pay:Bool=salary,wear:Int=outfit)->String{
+    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(pay ? "salary":style ? "ink":"")\"><head><style>"+inkCSS+"</style>"+html
 }
 let petHTML=#"""
 <meta charset="utf-8"><style>
@@ -137,6 +166,20 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 .pull #pose,.pull #heart{display:none}
 .pull #puff{display:inline;animation:none}
 .pull #bounce{transform-origin:112px 88px;transition:transform .12s ease-out}
+#payLift,.liftSleep,.salary .pull #puff,.salary .pull.nap .liftEyes{display:none}
+.salary .pull #payLift,.salary .pull.nap .liftSleep{display:inline}
+.salary .pull #bounce{transform-origin:112px 52px}
+#dangling{transform-origin:112px 120px;transition:transform .2s ease-out}
+.salary .pull #looseTail{transform-origin:140px 178px;animation:payWag .68s ease-in-out infinite alternate}
+.salary .pull .hangArm{transform-origin:112px 134px;animation:dangle .75s ease-in-out infinite alternate}
+.salary .pull .hangArm:last-child{animation-delay:-.75s}
+@keyframes dangle{from{transform:rotate(-6deg)}to{transform:rotate(6deg) translateY(3px)}}
+.salary #asking,.salary #paw rect{stroke:#523629}
+.salary #reach>.skin,.salary #paw rect{fill:#caab90}
+.salary #beans>.skin{fill:#fffefa}
+.salary #beans g,.salary #paw g{fill:#ff9390;stroke:#c96b60;stroke-width:1.4}
+.salary #tinyHeart path:first-child{fill:#ff6277}
+.salary #tinyHeart path:last-child{stroke:#294e91}
 #asking,#features,.mood #gaze,.ask #pose{display:none}
 .mood #features{display:inline}
 .ask #asking{display:inline}
@@ -171,9 +214,28 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <defs><g id="paw"><rect class="skin" x="-17" y="-17" width="34" height="32" rx="15" fill="white" stroke="#171518" stroke-width="3.5"/>
 <g fill="#ff91a9"><ellipse cy="4" rx="8" ry="6"/><circle cx="-9" cy="-4" r="3"/><circle cy="-8" r="3"/><circle cx="9" cy="-4" r="3"/></g></g></defs>
 <g id="dust" pointer-events="none" fill="#fffaf5" stroke="#a99aa5" stroke-width="1"></g><rect id="badge" class="skin" x="91" y="161" width="42" height="42" rx="13" fill="#f6d9e7" stroke="#392632" stroke-width="1.5"/>
-<g id="scale"><g id="bounce"><g id="puff">
+<g id="scale"><g id="bounce"><g id="payLift" fill="#fffefa" stroke="#523629" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+ <g id="dangling">
+  <path id="looseTail" fill="#caab90" d="M137 166Q161 195 178 169C188 156 200 171 189 186Q168 211 134 188Z"/>
+  <path class="skin" d="M79 111Q70 147 80 180Q79 217 94 216Q105 216 106 191Q112 194 118 191Q121 219 133 215Q146 212 144 181Q154 145 144 111Z"/>
+  <path class="hangArm" d="M80 132Q75 177 91 176Q102 175 99 138"/>
+  <path class="hangArm" d="M144 132Q149 177 133 176Q122 175 125 138"/>
+ </g>
+ <path class="skin" fill="#caab90" d="M79 133L42 130L49 119L37 121L48 106L40 108L60 85L60 54Q61 48 84 66Q99 64 104 52Q112 37 120 52Q125 64 140 66Q163 48 164 54L164 85L184 108L176 106L187 121L175 119L182 130L145 133Q112 146 79 133Z"/>
+ <path stroke="none" d="M78 135C98 126 94 83 112 83S126 126 146 135L140 143H84Z"/>
+ <path stroke-width="3" fill="none" d="M105 61l-5 8M119 61l5 8"/>
+ <path stroke="#ff8589" d="M61 115l-2 5m10-5-2 5m90-5-2 5m10-5-2 5"/>
+ <path class="liftEyes" stroke="#294e91" stroke-width="9" d="M84 99v14M140 99v14"/>
+ <path class="liftSleep" stroke="#294e91" fill="none" d="M76 108q8 7 16 0M132 108q8 7 16 0"/>
+ <path fill="#ff9296" d="M106 118c0-7 12-7 12 0s-12 9-12 0Z"/>
+</g>
+<g id="puff">
 <path class="skin" fill="white" stroke="#171518" stroke-width="4" d="M112 195 C61 195 42 183 45 154 Q41 134 54 121 Q58 101 78 96 Q92 84 112 88 Q133 84 146 96 Q166 101 170 121 Q183 134 179 154 C182 183 163 195 112 195Z"/>
-<path fill="none" stroke="#171518" stroke-width="4.5" stroke-linecap="round" d="M77 151q9 8 18 0M129 151q9 8 18 0"/>
+<g class="payArt">
+<path fill="#caab90" stroke="none" d="M47 153Q47 131 56 123Q63 103 79 98Q112 80 145 98Q166 105 168 123Q178 134 177 153C141 160 134 111 112 111S83 160 47 153Z"/>
+<path fill="#ffc4d1" d="M46 174Q112 150 178 174Q190 198 164 198H60Q35 198 46 174Z" stroke-width="4"/>
+</g>
+<path class="closedPay" fill="none" stroke="#171518" stroke-width="4.5" stroke-linecap="round" d="M77 151q9 8 18 0M129 151q9 8 18 0"/>
 </g><g id="loaf">
 <path id="puddle" class="skin" fill="white" stroke="#201a21" stroke-width="4" stroke-linejoin="round"/>
 <g id="softFace">
@@ -199,7 +261,14 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 </g>
 <g id="pose"><g id="breath">
 <g id="face">
-<g id="ears">
+<g id="ears"><g class="payArt" stroke="#523629" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="#fffefa">
+ <path class="payTail skin" fill="#c9a588" d="M147 175Q175 184 188 163C198 147 211 169 199 183Q184 201 147 191Z"/>
+ <path class="skin" d="M57 104L59 70Q59 63 67 67L87 80Q109 73 135 79L158 64Q165 60 166 70L168 99L190 121L182 120L192 137L181 134L187 147L155 150Q165 176 158 198Q152 210 139 194Q114 191 84 195Q69 211 65 196Q59 177 68 150L37 148L43 134L31 139L41 121L34 123Z"/>
+ <path stroke="none" fill="#caab90" d="M59 105L61 70Q61 66 66 69L87 83Q109 76 136 82L160 66Q164 64 164 71L166 100L183 117L178 117L186 133L176 130L183 145L155 148C132 144 131 99 112 99S91 145 68 148L41 146L47 130L36 135L46 117L40 119Z"/>
+ <path stroke="#ff8283" stroke-width="4" d="M56 134l-2 5m10-5-2 5m98-5-2 5m11-5-2 5"/>
+ <path class="payArms" fill="none" d="M69 153q-2 40 16 9M155 153q2 40-16 9"/>
+</g>
+
 <g class="pen" fill="none" stroke="#161616" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
 <path class="skin" fill="white" d="M45 117 Q47 111 53 106 Q53 84 59 68 Q63 64 88 84 Q107 80 135 83 Q152 70 161 67 Q167 68 170 105 C181 116 191 141 181 162 Q175 175 158 182 Q140 192 108 191 C73 192 44 181 39 157 Q34 137 45 117Z"/>
 <path stroke-width="3.4" d="M62 93l3-12 9 7M151 88l8-6 2 11M46 137l-22-4M45 148l-19 6M177 137q12-4 22-3M179 148l19 5"/>
@@ -209,7 +278,7 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <path stroke="#e595a6" stroke-width="3.7" d="M61 98l3-15 10 7M150 90l10-7 3 15"/>
 <path stroke="#332830" stroke-width="3.6" d="M48 140l-19-4M48 150l-18 5M176 140l19-4M176 150l18 5"/>
 </g><g class="jelly" fill="#ffb4c4"><ellipse cx="64" cy="153" rx="13" ry="7"/><ellipse cx="160" cy="153" rx="13" ry="7"/></g>
-<g id="gaze" fill="#171518"><g id="eyes"><path class="pen" fill="#111" d="M77 131q1-7 6-6q6 1 5 9q-1 7-6 6q-6-1-5-9M136 132q0-7 5-7q6 0 6 8q0 7-6 7q-5 0-5-8"/><g class="jelly"><ellipse cx="83" cy="134" rx="8" ry="9"/><ellipse cx="141" cy="134" rx="8" ry="9"/><g fill="white"><circle cx="81" cy="131" r="2.6"/><circle cx="139" cy="131" r="2.6"/></g></g></g>
+<g id="gaze" fill="#171518"><g id="eyes"><path class="payArt" stroke="#294e91" stroke-linecap="round" stroke-width="9" d="M83 124v17M141 124v17"/><path class="pen" fill="#111" d="M77 131q1-7 6-6q6 1 5 9q-1 7-6 6q-6-1-5-9M136 132q0-7 5-7q6 0 6 8q0 7-6 7q-5 0-5-8"/><g class="jelly"><ellipse cx="83" cy="134" rx="8" ry="9"/><ellipse cx="141" cy="134" rx="8" ry="9"/><g fill="white"><circle cx="81" cy="131" r="2.6"/><circle cx="139" cy="131" r="2.6"/></g></g></g>
 <g stroke="#171518" stroke-width="3.5" stroke-linecap="round" fill="none">
 <path id="closed" d="M76 135q7 7 14 0M134 135q7 7 14 0"/>
 <path id="mouth" d="M101 144c0 9 11 9 11 0c0 9 11 9 11 0"/>
@@ -222,7 +291,7 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 </g>
 </g>
 <g id="paws"><use href="#paw" x="70" y="194"/><use href="#paw" x="154" y="194"/></g>
-</g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
+</g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g><g id="payProps" stroke="#513127" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
 <g id="flower" stroke-linecap="round" stroke-width="2" stroke="#493341"><path d="M145 201l14-36" stroke="#457856" stroke-width="3"/><path fill="#90cc8f" d="M151 186q-18 0-14-12q11 1 14 12M150 191q8-16 18-9q-5 11-18 9"/>
 <path fill="#ff99b5" d="M159 149c9-10 17 0 11 8c14 4 6 17-3 13c-1 14-16 10-15 1c-14 6-17-10-7-13c-7-10 7-17 14-9Z"/><circle fill="#ffe37d" cx="158" cy="161" r="5"/></g>
 <g id="snack" stroke="#412435" stroke-width="1.6"><path fill="#ffac93" d="M111 173l8-4 26 32-15 8Z"/><path fill="white" d="M117 185l10-6 10 12-12 7Z"/><path fill="#d57247" d="M111 174q-8-14 7-5Z"/></g>
@@ -289,7 +358,13 @@ function melt(now){
  el('puddle').setAttribute('d',outline)
  el('softFace').style.transform='translateY('+(35*sink+ripple)+'px) scale(1,'+(1-.38*sink)+')'
 }
-function act(m,ms){if(classes.contains('holding'))return;classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
+function clearPay(){
+ const layer=el('payProps')
+ layer.getAnimations({subtree:true}).forEach(a=>a.cancel())
+ layer.replaceChildren()
+ classes.remove('prop','hat')
+}
+function act(m,ms){if(classes.contains('holding'))return;if(mode==='mood')clearPay();classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
 function jig(){
  let b=el('bounce');b.getAnimations().forEach(a=>a.cancel())
  b.animate((['none','scale(1.13,.81) rotate(-5deg)','scale(.91,1.1) rotate(4deg)','scale(1.04,.96)','none']).map(transform=>({transform,easing:'ease-in-out'})),640)
@@ -366,9 +441,105 @@ function peekGesture(p){
  el('bounce').animate(['none',...steps,'none'].map(transform=>({transform,easing:'ease-in-out'})),traits[p].speed)
  if(p===2||p===4)blink=Date.now()+(p===2?1200:400)
 }
+const isSalary=()=>document.documentElement.classList.contains('salary')
+function payScene(i){
+ const layer=el('payProps')
+ if(!isSalary())return
+ if(el('lip').getAttribute('d')===grin)el('lip').setAttribute('fill','#ff6277')
+ const scene=({12:43,17:42,37:44,38:44,16:45,14:46,31:47,15:48,34:49,20:50,25:51,33:52})[i]||i
+ const left='M69 157Q64 181 93 169Q98 155 81 161'
+ const right='M155 157Q160 181 131 169Q126 155 143 161'
+ const heart='M112 194C57 162 96 138 112 158C130 137 168 160 112 194Z'
+ const star='M0-13Q2-2 10 0Q2 2 0 13Q-2 2-10 0Q-2-2 0-13Z'
+ const path=(d,f='white')=>'<path fill="'+f+'" d="'+d+'"/>'
+ const group=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>'
+ const blue='#294e91',gold='#ffda48',pink='#ff6277'
+ const sparkle=group(39,79,path(star,gold))+group(181,60,path(star,gold))
+ const cap=path('M44 91Q46 44 79 54Q109 33 148 52Q179 44 180 91Q197 94 190 104H35Q29 94 44 91Z',gold)+path('M47 90Q109 83 177 90M112 51V79M73 62L67 80M148 62L156 80','none')
+ const arms=path(left+right)
+ function piece(markup,frames=[],ms=850,origin='112px 170px',delay=0){
+   const g=document.createElementNS('http://www.w3.org/2000/svg','g')
+   layer.append(g);g.innerHTML=markup;g.style.transformOrigin=origin
+   if(frames.length)g.animate(frames.map(transform=>({transform})),{duration:ms,iterations:Infinity,easing:'ease-in-out',delay})
+ }
+ function face(eyes,mouth=smile){
+   el('look').setAttribute('d',eyes)
+   el('look').setAttribute('stroke-width',eyes===bars?'9':'5.5')
+   el('lip').setAttribute('d',mouth===grin?'M102 145Q112 151 122 145C123 176 101 176 102 145Z':mouth)
+   el('lip').setAttribute('fill',mouth===grin?pink:'none')
+   el('extra').setAttribute('d','')
+ }
+ const bob=['none','translateY(-6px)','none']
+ const wave=['rotate(-6deg)','rotate(6deg)','rotate(-6deg)']
+ const bars='M83 124v17M141 124v17'
+ if(el('look').getAttribute('d')===dots)el('look').setAttribute('d',bars)
+ if(scene<41)return
+ classes.add('prop')
+ if([43,45].includes(scene))classes.add('hat')
+ switch(scene){
+ case 41: // typing
+   face(bars)
+   piece(path('M43 191H171V198H43Z','#b1bdcf'))
+   piece(path('M74 156Q98 179 121 179Q124 166 99 163'),bob,330)
+   piece(path('M155 157Q155 196 121 192Q110 181 138 177'),bob,330,'112px 170px',165)
+   piece(path('M42 154H112L124 196H54Z','#707991')+'<circle cx="83" cy="175" r="5" fill="white" stroke="none"/>')
+   piece(sparkle,bob);break
+ case 42:
+   face(bars,'M108 145a4 4 0 1 0 8 0a4 4 0 1 0-8 0')
+   piece(path('M112 136L114 163','none')+path('M89 155H135L130 196H95Z','#efc490')+path('M86 151H138V158H86Z')+path('M102 185h2m7-6h2m7 6h2m-11 4h1','none')+arms,['translateY(3px)','translateY(-4px)','translateY(3px)'],1150);break
+ case 43:
+   face('',grin)
+   piece(cap,bob,1450)
+   piece(path('M68 152L112 171L155 152L160 203H64Z','#7692cc')+path('M90 162L112 172L136 162L112 195Z')+arms)
+   for(const x of [83,141]){
+     piece('<ellipse cx="'+x+'" cy="120" rx="15" ry="18" fill="'+blue+'" stroke="none"/>')
+     piece(group(x,120,'<path fill="#ffe652" stroke="none" d="'+star+'"/>'),['scale(.72)','scale(1.18)','scale(.72)'],690,x+'px 120px')
+   }
+   piece(sparkle,bob,600);break
+ case 44:
+   face(up,grin)
+   piece(path(heart,pink)+arms,['scale(.94)','scale(1.1)','scale(.98)','scale(1.05)','scale(.94)'],920)
+   piece('<g transform="translate(4 -10) scale(.28)">'+path(heart,pink)+'</g>',bob);break
+ case 45:
+   face('',grin);piece(cap)
+   piece(path('M61 110H163M66 111Q71 147 102 127L107 111M117 111L122 127Q153 147 158 111','#373240'),bob,1600)
+   piece(path('M70 159Q39 176 47 138Q50 126 58 142L63 151'),wave,480,'70px 159px')
+   piece(path('M132 154H163L159 192H136Z','#91d9b6')+path(right),bob);break
+ case 46:
+   face('M70 122L94 131M154 122L130 131',pout)
+   piece(path('M69 156Q89 185 128 160Q137 148 116 152L82 164M155 157Q142 183 98 166Q88 151 108 155L144 165'),bob,540)
+   for(const x of [28,174])piece(group(x,149,path('M0 0H24V32H0ZM5 9H18M5 16H14')),['translateY(27px) rotate(0deg)','translateY(-54px) rotate(22deg)','translateY(27px) rotate(-20deg)'],1300,x+'px 150px')
+   break
+ case 47:
+   face(up,grin)
+   for(const x of [46,178]){
+     piece(path(x<100?'M74 163L48 155':'M150 163L176 155','none')+group(x,153,path('M0-19Q14-30 15-14Q32-12 20 1Q30 17 12 16Q7 34-3 20Q-20 27-17 11Q-34 3-20-7Q-23-23-9-16Z',gold)),['translateY(10px)','translateY(-15px)','translateY(10px)'],430,x+'px 160px',x<100?0:210)
+   }break
+ case 48:
+   face(bars,grin)
+   piece(path('M68 166Q86 193 107 144Q99 132 90 151L82 158')+path(right))
+   piece(path('M180 76C170 51 215 56 199 78L191 87M190 96v1','none'),wave,1050,'190px 85px');break
+ case 49:
+   face(bars,pout);piece(arms,wave,250)
+   for(const x of [42,182])piece(group(x,89,path('M0 0Q-16 23 0 23Q15 22 0 0Z','#8fd7ff')),['none','translateY(29px)','none'],730)
+   break
+ case 50:
+   face(up)
+   piece(path('M69 156Q71 191 111 175Q112 153 95 161M155 156Q153 191 113 175Q112 153 129 161'),wave,330);break
+ case 51:
+   face('M73 131q10 7 20 0M131 131q10 7 20 0')
+   piece(path('M35 199Q31 150 112 151Q193 150 189 199Z','#ffc1ce')+path('M41 185Q100 170 182 185','none')+arms,['none','scaleY(1.1)','none'],1750)
+   piece(path('M178 76h15l-15 14h15M193 54h19l-19 16h19','none'),bob);break
+ case 52:
+   face(up,grin)
+   piece(path('M63 153Q71 184 108 143Q112 132 98 136L83 147'),wave,390)
+   piece(path(right));piece(sparkle,bob);break
+ }
+ layer.animate([{opacity:0},{opacity:1,offset:.08},{opacity:1,offset:.91},{opacity:0}],3400)
+}
 function expression(i){
  if(i===0){act('ask',6000);return}
- const [eyes,mouth,detail='',color='none']=faces[i-1]
+ const [eyes,mouth,detail='',color='none']=faces[i>=41?0:i-1]
  el('look').setAttribute('d',eyes)
  el('look').setAttribute('stroke-width',eyes===dots?'9':'4.6')
  el('lip').setAttribute('d',mouth)
@@ -376,7 +547,8 @@ function expression(i){
  el('extra').setAttribute('d',detail)
  el('extra').setAttribute('fill',color)
  act('mood',3400)
- if(i>=21){
+ payScene(i)
+ if(i>=21&&i<=40){
    const [a,b]=gestures[i-21],body=el('bounce')
    body.getAnimations().forEach(anim=>anim.cancel())
    body.animate(['none',a,b,a,'none'].map(transform=>({transform,easing:'ease-in-out'})),traits[Math.floor((i-21)%10/2)].speed)
@@ -452,10 +624,13 @@ function companion(text,spar,dir){
 }
 function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  trail(vx,vy)
+ classes.toggle('payRun',isSalary()&&!mode&&!peek&&!drag&&!nap&&Math.hypot(vx,vy)>1)
  if((drag||nap||classes.contains('mini'))&&['ask','mood'].includes(mode))act('idle',1)
  if(drag&&!classes.contains('pull')){
    el('bounce').getAnimations().forEach(a=>a.cancel())
    swing=lift=0
+   el('dangling').style.transform='none'
+   if(isSalary())act('idle',1)
  }
  classes.toggle('pull',drag)
  swing=.65*swing+.35*Math.tanh(dx/18)
@@ -468,7 +643,7 @@ function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
    el('coin').style.transform='translate('+(112+68*u)+'px,'+(105+18*v+4*Math.sin(now/260))+'px)'
    el('pose').style.transform='rotate('+(8*u)+'deg)'
  }else if(el('pose').style.transform)el('pose').style.transform=''
- if(now>until&&mode){classes.remove(mode);mode='';el('bounce').getAnimations().forEach(a=>a.cancel())}
+ if(now>until&&mode){if(mode==='mood')clearPay();classes.remove(mode);mode='';el('bounce').getAnimations().forEach(a=>a.cancel())}
  if(now>next){blink=now+150;next=now+2200+Math.random()*5100}
  classes.toggle('peek',peek);classes.toggle('shut',now<blink||['happy','love','sleep','flat','rub','yawn','bouquet','treat'].includes(mode))
 
@@ -477,7 +652,10 @@ function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  document.body.style.setProperty('--offset',(hide===111?8:4)+'px')
  el('face').style.clipPath=peek&&hide?'inset(0 0 '+hide+'px 0)':''
  el('gaze').style.transform='translate('+5*Math.tanh((x-112)/90)+'px,'+4*Math.tanh((y-140)/85)+'px)'
- el('bounce').style.transform=drag?'rotate('+(24*swing)+'deg) scale('+(0.91-.06*lift)+','+(1.14+.18*lift+.07*Math.abs(swing))+')':'none'
+ if(drag&&isSalary()){
+   el('bounce').style.transform='rotate('+(17*swing)+'deg) scale('+(1-.04*lift)+','+(1+.075*lift)+')'
+   el('dangling').style.transform='rotate('+(9*swing)+'deg) scaleY('+(1+.08*lift)+')'
+ }else el('bounce').style.transform=drag?'rotate('+(24*swing)+'deg) scale('+(0.91-.06*lift)+','+(1.14+.18*lift+.07*Math.abs(swing))+')':'none'
  let hit=document.elementFromPoint(x,y)
  const earTarget=hide>0 && Math.abs(x-112)<(peek?31:37) && (peek ? y>=134&&y<=174 : y>=198&&y<222)
  return earTarget || !!hit && (hit.tagName==='use'||hit.classList.contains('skin'))
@@ -589,7 +767,10 @@ let panel=cloudPawWindow
 var home=NSPoint.zero, target=NSPoint.zero, peek=false, hide=0, pulling=false
 var previousMouse=NSEvent.mouseLocation
 let signatureFaces=[[31,32,21,22,2,16],[33,34,23,24,13,9],[35,36,25,26,17,20],[37,38,27,28,18,5],[39,40,29,30,8,16]]
-let emotes=["伸爪求摸","乖巧","吐舌","冒汗","大笑","亲亲","委屈","晕乎乎","不高兴","鼓脸","惊讶","大哭","星星眼","害羞笑","气鼓鼓","好奇","墨镜","捧杯","情书","纸箱","合爪","眨眼闪亮","哼小曲","脸红低头","偷看","困困点头","鼻涕泡","爱心亲亲","蹭脸","斜眼看","傲娇浅笑","元气欢呼","追蝴蝶","捂脸偷笑","紧张冒汗","睡眼惺忪","呼噜小梦","贴贴爱心","等你抱抱","挑眉审视","扭头装酷"]
+let salaryActions=["敲键盘","喝奶茶","发薪日","抱爱心","下班啦","掀文件","加油呀","挠头问号","慌了","搓搓手","盖被窝","捂嘴笑"]
+let salaryPools=[[43,46,47],[48,49,50,52],[42,51],[44,47,50],[41,45,48]]
+var emotes:[String] {baseEmotes + (salary ? salaryActions:[])}
+let baseEmotes=["伸爪求摸","乖巧","吐舌","冒汗","大笑","亲亲","委屈","晕乎乎","不高兴","鼓脸","惊讶","大哭","星星眼","害羞笑","气鼓鼓","好奇","墨镜","捧杯","情书","纸箱","合爪","眨眼闪亮","哼小曲","脸红低头","偷看","困困点头","鼻涕泡","爱心亲亲","蹭脸","斜眼看","傲娇浅笑","元气欢呼","追蝴蝶","捂脸偷笑","紧张冒汗","睡眼惺忪","呼噜小梦","贴贴爱心","等你抱抱","挑眉审视","扭头装酷"]
 var askingUntil=0.0
 struct IdleClock {
     enum Action {case wait,reach,minimize}
@@ -671,6 +852,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         stamp=""
         let face=petHTML.components(separatedBy:"<g id=\"face\">")[1].components(separatedBy:"<g id=\"paws\">")[0]
         var state:[String:Any]=["favorites":signatureFaces[personality],"secret":secret,"bond":wallet.bond,"thresholds":bondThresholds,"stages":bondTypes,"auto":manualMood==nil,"balance":wallet.balance,"prices":giftPrices,"ink":ink,"emotes":emotes,"name":petName,"kind":types[personality],"types":types,"menu":menu,"running":running,"follow":follow,"nap":napping,"mini":mini,"labels":labels,"minutes":keysForReminders(),"today":timeText(seconds),"session":timeText(streak),"counts":[defaults.integer(forKey:key(0)),defaults.integer(forKey:key(1))]]
+        state["salary"]=salary
         state["aliases"]=community.aliases
         state["id"]=petID;state["scores"]=community.wins;state["handle"]=community.handle
         state["guest"]=visit.guest?.name ?? "";state["online"]=community.online
@@ -729,7 +911,7 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 .tile{padding:8px}
 .styles{display:flex;gap:8px;margin-top:15px}
 .styles button{height:138px;flex-direction:column;justify-content:center;border:1px solid #bbb;background:white;color:#222}
-.styles svg{width:86px;filter:none}
+.styles button{min-width:0;flex:1;padding:2px;height:99px;font-size:11px}.styles svg{width:60px;filter:none}
 .styles button.ink .pen{display:inline}
 .styles button.ink .jelly{display:none}
 .styles button.soft .pen{display:none}
@@ -827,7 +1009,7 @@ function render(){
  }else{
  main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>连续工作<strong id="session"></strong></div></div>'+
  row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
- '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.ink?'线条小猫':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
+ '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
  '<hr>'+s.labels.map((t,i)=>row(['✧','♧','◉'][i],t+'提醒',-3-i,s.minutes[i]+' 分钟  ›')).join('')+
  '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
@@ -837,13 +1019,13 @@ function selectItem(id){
  if(id<=-10)return socialPage(id)
  if(id===-9){
    const avatar=document.querySelector('header svg').outerHTML
-   main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫'].map((name,i)=>{
-     const chosen=Number(s.ink)===i
-     return '<button class="'+(i?'ink':'soft')+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
+   main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫','薪资猫'].map((name,i)=>{
+     const chosen=(s.salary?2:Number(s.ink))===i
+     return '<button class="'+(['soft','ink','payPick'][i])+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
    }).join('')+'</div><small>形象和卡片配色会一起切换</small>'
    return
  }
- if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button><button onclick="selectItem(5)">摊成一团</button>'+[0,...s.favorites,...s.emotes.map((_,i)=>i).filter(i=>i&&!s.favorites.includes(i))].map(i=>'<button onclick="selectItem('+(100+i)+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
+ if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button><button onclick="selectItem(5)">摊成一团</button>'+[...new Set([...(s.salary?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+(100+i)+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
  if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+row('☆','工作受气包',21,'沙包 / 布偶')+row('💥','让人暴躁的工单',24,'联网')+'</section>';return}
  if(id===-6)return render()
  if(id>=0)return send(id)
@@ -1036,7 +1218,7 @@ func behave(){
     }
     if !peek && now>=nextAction && now>=nextGesture && (personality != 1 || now-touched<5) {
         nextGesture=now+[10,24,21,12,32][personality]+Double.random(in:0...6)
-        let pool=signatureFaces[personality]
+        let pool=signatureFaces[personality] + (salary ? salaryPools[personality]+[running ? 41:45]:[])
         let options=pool.filter{$0 != previousGesture}
         let id=options.randomElement() ?? pool[0]
         previousGesture=id
@@ -1263,6 +1445,7 @@ func shieldHash(_ value:String)->String {
 }
 struct Visitor:Codable {
     let name:String
+    let salary:Bool?
     let ink:Bool
     let wear:Int
     let mood:Int
@@ -1360,7 +1543,7 @@ final class Community {
         case "ask":
             guard enabled,id==digest("find."+petID),UUID(uuidString:value) != nil,Date().timeIntervalSince(previousReply)>0.6 else{return}
             previousReply=Date()
-            let pet=Visitor(name:petName,ink:ink,wear:outfit,mood:personality,nonce:value)
+            let pet=Visitor(name:petName,salary:salary,ink:ink,wear:outfit,mood:personality,nonce:value)
             if let data=sealVisitor(pet,petID){post("reply/"+id,data)}
         case "reply":
             guard !pendingID.isEmpty,id==digest("find."+pendingID),let pet=openVisitor(value,pendingID),pet.nonce==nonce else{return}
@@ -1410,7 +1593,7 @@ final class Visit {
         if mini {toggleMini()}
         hide=0;peek=false
         target=bounded(cloudPawWindow.frame.origin)
-        let html=themed(petHTML,style:pet.ink,wear:pet.wear)
+        let html=themed(petHTML,style:pet.ink,pay:pet.salary ?? false,wear:pet.wear)
         page.loadHTMLString(html,baseURL:nil)
         place()
     }
@@ -2132,7 +2315,7 @@ final class Actions:NSObject, NSMenuDelegate {
             }
         }
         group("表情与动作",[("轻敲屏幕",22),("敲碎屏幕",23),("摊成一团",5)]+emotes.indices.map{(emotes[$0],100+$0)})
-        group("形象",[(ink ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71)])
+        group("形象",[(ink || salary ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72)])
         group("小游戏",[("五子棋",20),("工作受气包",21),("让人暴躁的工单",24)])
 
         for i in keys.indices {
@@ -2154,7 +2337,9 @@ final class Actions:NSObject, NSMenuDelegate {
         if glass.overlay.isVisible {glass.dismiss()}
         switch id {
         case 208: checkRelease(manual:true)
-        case 1: tick();running.toggle();streak=0;defaults.set(!running,forKey:"paused");save();display()
+        case 1:
+            tick();running.toggle();streak=0;defaults.set(!running,forKey:"paused");save();display()
+            if salary && !napping && !mini {performEmote(running ? 41:45)}
         case 2: follow.toggle();defaults.set(follow,forKey:"follow");target=home
         case 5:
             guard !napping else{return}
@@ -2164,12 +2349,15 @@ final class Actions:NSObject, NSMenuDelegate {
             nextAction=loafUntil
             js("act('flat',8000)")
         case 4: beginNap()
-        case 100...140: performEmote(id-100)
-        case 70,71:
+        case 100...152: performEmote(id-100)
+        case 70,71,72:
+            salary=id==72
+            defaults.set(salary,forKey:"salaryCat")
             ink=id==71
             defaults.set(ink,forKey:"inkCat")
-            let apply="document.documentElement.classList.toggle('ink',\(ink))"
-            js(apply)
+            let apply="document.documentElement.classList.toggle('ink',\(ink));document.documentElement.classList.toggle('salary',\(salary))"
+            js(apply+";if(mode==='mood')act('idle',1)")
+            if salary && !napping && !mini {performEmote(43)}
             profile.view.evaluateJavaScript(apply,completionHandler:nil)
             fiveWindow.page.evaluateJavaScript(apply,completionHandler:nil)
             breakWindow.page.evaluateJavaScript(apply,completionHandler:nil)
@@ -2266,7 +2454,10 @@ final class Touch:NSView {
             if mini {target=bounded(NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y));cloudPawWindow.setFrameOrigin(target);return}
             follow = false
             defaults.set(false,forKey:"follow")
-            home=bounded(NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y));target=home;cloudPawWindow.setFrameOrigin(home);peek=false;hide=0;pulling=true
+            // The tuft at SVG (112, 52) maps to (112, 107) in the flipped panel.
+            let origin=salary ? NSPoint(x:p.x-112,y:p.y-107) : NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y)
+            home=bounded(origin);target=home
+            cloudPawWindow.setFrameOrigin(home);peek=false;hide=0;pulling=true
         }
     }
     override func mouseUp(with event:NSEvent){
