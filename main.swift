@@ -5,12 +5,111 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.3.0"
+let releaseVersion = "1.3.1"
 let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
-var checkingRelease=false
+let updateZip = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest/download/CloudPaw-macOS.zip")!
+var checkingRelease=false, installingRelease=false
+func runTool(_ path:String,_ args:[String]) throws {
+    let p=Process()
+    p.executableURL=URL(fileURLWithPath:path)
+    p.arguments=args
+    p.standardInput=FileHandle.nullDevice
+    p.standardOutput=FileHandle.nullDevice
+    p.standardError=FileHandle.nullDevice
+    try p.run()
+    p.waitUntilExit()
+    guard p.terminationStatus==0 else{throw NSError(domain:"CloudPawUpdate",code:Int(p.terminationStatus))}
+}
+func updateMenuTitle(_ title:String) {
+    if let mi=petMenu.items.first(where:{$0.tag==208}){mi.title=title}
+}
+func installRelease() {
+    guard !installingRelease else{return}
+    let bundleURL=Bundle.main.bundleURL
+    let bundlePath=bundleURL.path
+    guard Bundle.main.bundleIdentifier=="local.cloudpaw.pet",bundlePath.hasSuffix(".app"),
+          !bundlePath.contains("/AppTranslocation/"),
+          FileManager.default.isWritableFile(atPath:bundleURL.deletingLastPathComponent().path) else {
+        NSWorkspace.shared.open(releasesPage);return
+    }
+    installingRelease=true
+    named("say('正在下载新版本…')")
+    updateMenuTitle("正在更新…")
+    var request=URLRequest(url:updateZip,timeoutInterval:60)
+    request.setValue("CloudPaw/"+releaseVersion,forHTTPHeaderField:"User-Agent")
+    URLSession.shared.downloadTask(with:request){ tmp,response,error in
+        var result:Result<URL,Error> = .failure(NSError(domain:"CloudPawUpdate",code:1,userInfo:[NSLocalizedDescriptionKey:"无法下载新版本"]))
+        if error==nil,let tmp,(response as? HTTPURLResponse)?.statusCode==200 {
+            let fm=FileManager.default
+            let dir=fm.temporaryDirectory.appendingPathComponent("cloudpaw-update-"+UUID().uuidString)
+            do {
+                try fm.createDirectory(at:dir,withIntermediateDirectories:true)
+                let zip=dir.appendingPathComponent("CloudPaw-macOS.zip")
+                let unpacked=dir.appendingPathComponent("unpacked")
+                try fm.copyItem(at:tmp,to:zip)
+                try fm.createDirectory(at:unpacked,withIntermediateDirectories:true)
+                try runTool("/usr/bin/ditto",["-x","-k",zip.path,unpacked.path])
+                let newApp=unpacked.appendingPathComponent("CloudPaw.app")
+                guard let info=NSDictionary(contentsOf:newApp.appendingPathComponent("Contents/Info.plist")) as? [String:Any],
+                      info["CFBundleIdentifier"] as? String=="local.cloudpaw.pet",
+                      let version=info["CFBundleShortVersionString"] as? String,
+                      version.compare(releaseVersion,options:.numeric) == .orderedDescending else {
+                    throw NSError(domain:"CloudPawUpdate",code:2,userInfo:[NSLocalizedDescriptionKey:"更新包版本校验未通过"])
+                }
+                try runTool("/usr/bin/codesign",["--verify","--strict",newApp.path])
+                result = .success(newApp)
+            } catch {
+                result = .failure(error)
+            }
+        }
+        DispatchQueue.main.async {
+            func fail(_ text:String){
+                installingRelease=false
+                updateMenuTitle("检查更新…")
+                let alert=NSAlert()
+                alert.messageText="更新失败"
+                alert.informativeText=text+"\n可以前往 GitHub 手动下载新版本。"
+                alert.addButton(withTitle:"前往 GitHub")
+                alert.addButton(withTitle:"取消")
+                if alert.runModal() == .alertFirstButtonReturn {NSWorkspace.shared.open(releasesPage)}
+            }
+            guard case .success(let newApp)=result else {fail("无法下载或校验新版本。");return}
+            let dir=newApp.deletingLastPathComponent().deletingLastPathComponent()
+            let script=dir.appendingPathComponent("update.sh")
+            let sh="""
+            #!/bin/sh
+            old="$1"; new="$2"; pid="$3"
+            while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+            rm -rf "$old.old"
+            if mv "$old" "$old.old" 2>/dev/null; then
+              if cp -R "$new" "$old" 2>/dev/null; then
+                xattr -dr com.apple.quarantine "$old" 2>/dev/null
+                rm -rf "$old.old"
+                open "$old"
+              else
+                rm -rf "$old"; mv "$old.old" "$old" 2>/dev/null
+              fi
+            fi
+            """
+            do {
+                try sh.write(to:script,atomically:true,encoding:.utf8)
+                let p=Process()
+                p.executableURL=URL(fileURLWithPath:"/bin/sh")
+                p.arguments=[script.path,bundlePath,newApp.path,String(ProcessInfo.processInfo.processIdentifier)]
+                p.standardInput=FileHandle.nullDevice
+                p.standardOutput=FileHandle.nullDevice
+                p.standardError=FileHandle.nullDevice
+                try p.run()
+            } catch {fail("无法启动更新程序。");return}
+            named("say('新版本好了，马上重启～')")
+            save(); defaults.synchronize()
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.8){app.terminate(nil)}
+        }
+    }.resume()
+}
 func checkRelease(manual:Bool) {
     let now=Date().timeIntervalSince1970
-    guard !checkingRelease, manual || now-defaults.double(forKey:"lastReleaseCheck")>=86400 else{return}
+    guard !checkingRelease, !installingRelease, manual || now-defaults.double(forKey:"lastReleaseCheck")>=86400 else{return}
     checkingRelease=true
     let url=URL(string:"https://api.github.com/repos/Ivan96660644/CloudPaw/releases/latest")!
     var request=URLRequest(url:url,timeoutInterval:12)
@@ -32,9 +131,14 @@ func checkRelease(manual:Bool) {
             let alert=NSAlert()
             alert.messageText=message
             alert.informativeText="当前版本 v"+releaseVersion
-            if download {alert.addButton(withTitle:"前往 GitHub")}
-            alert.addButton(withTitle:download ? "稍后":"好")
-            if alert.runModal() == .alertFirstButtonReturn && download {NSWorkspace.shared.open(releasesPage)}
+            if download {alert.addButton(withTitle:"立即更新")}
+            alert.addButton(withTitle:download ? "前往 GitHub":"好")
+            if download {alert.addButton(withTitle:"稍后")}
+            let response=alert.runModal()
+            if download {
+                if response == .alertFirstButtonReturn {installRelease()}
+                else if response == .alertSecondButtonReturn {NSWorkspace.shared.open(releasesPage)}
+            }
         }
     }.resume()
 }
@@ -2672,6 +2776,11 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         guard let text=message.body as? String else{return}
         if text=="netWin" {if room?.ready==true {community.award(1)};return}
         if text=="netLose" {if room?.ready==true {community.award(1,loss:true)};return}
+        if text.hasPrefix("copy:"){
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(String(text.dropFirst(5)),forType:.string)
+            page.evaluateJavaScript("copied()",completionHandler:nil);return
+        }
         if text=="leave" {room?.stop();room=nil;return}
         if text.hasPrefix("join:"){
             let code=String(text.dropFirst(5))
@@ -2726,7 +2835,7 @@ footer span{margin-right:auto;color:#876c7a}
 .milk #board .win:after{outline-color:#d97a3c}
 </style>
 <header><b>五子棋</b><button id="solo" class="on">单机</button><button id="net">联网</button></header>
-<form hidden><input placeholder="房间码 · 建议 10–12 位随机字母数字" maxlength="12" autocomplete="off" aria-label="房间码"><button id="join">配对</button></form>
+<form hidden><input placeholder="房间码 · 建议 10–12 位随机字母数字" maxlength="12" autocomplete="off" aria-label="房间码"><button id="invite" type="button">复制邀请信息</button><button id="join">配对</button></form>
 <div id="msg"></div><div id="board"></div>
 <footer><span id="count"></span><button id="undo">悔棋</button><button id="again">重新开始</button></footer>
 <script>
@@ -2796,24 +2905,40 @@ function mode(network){
  send('leave');lan=network;connected=waiting=false;me=1
  document.body.classList.toggle('lan',lan);form.hidden=!lan
  $('solo').classList.toggle('on',!lan);$('net').classList.toggle('on',lan)
- code.disabled=false;$('join').textContent='配对';reset()
+ code.disabled=false;$('invite').disabled=false;$('join').textContent='配对';reset()
  if(lan)code.focus()
 }
 $('solo').onclick=()=>{if(lan)mode(false)}
 $('net').onclick=()=>{if(!lan)mode(true)}
+function pair(k){
+ reset();waiting=true;code.disabled=true;$('invite').disabled=true;$('join').textContent='取消'
+ $('msg').textContent='正在通过公网寻找棋友…';send('join:'+k)
+}
+function inviteCode(){
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(10)
+ if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else for(let i=0;i<10;i++)a[i]=Math.random()*256|0
+ return Array.from(a,b=>chars[b%chars.length]).join('')
+}
+$('invite').onclick=()=>{
+ if(waiting||connected)return
+ const k=inviteCode()
+ code.value=k
+ send('copy:来和我下五子棋吧！打开 CloudPaw → 右键 → 小游戏 → 五子棋 → 联网，输入房间码：'+k)
+ pair(k)
+}
+function copied(){$('invite').textContent='✓ 已复制';setTimeout(()=>$('invite').textContent='复制邀请信息',1600)}
 form.onsubmit=e=>{
  e.preventDefault()
  if(waiting||connected)return mode(true)
  const k=code.value.trim().toUpperCase()
  if(!/^[A-Z0-9]{4,12}$/.test(k)){$('msg').textContent='请输入 4–12 位英文字母或数字';return}
- reset();waiting=true;code.disabled=true;$('join').textContent='取消'
- $('msg').textContent='正在通过公网寻找棋友…';send('join:'+k)
+ pair(k)
 }
 function receive(v){
  if(!lan)return
 
  if(v==='lost'||v==='failed'){
-   connected=waiting=false;code.disabled=false;$('join').textContent='重新配对';draw()
+   connected=waiting=false;code.disabled=false;$('invite').disabled=false;$('join').textContent='重新配对';draw()
    $('msg').textContent=v==='lost'?'连接断开，请重新配对':'连接失败，请检查网络或稍后重试';return
  }
  if(waiting&&(v==='black'||v==='white')){

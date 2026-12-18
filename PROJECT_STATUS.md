@@ -1,3 +1,12 @@
+## 2026-12-18 发布 v1.3.1
+- 版本号升至 `1.3.1`，包含菜单一键更新与五子棋「复制邀请信息」；更新 README、AGENTS.md、CLAUDE.md 与 PROJECT_STATUS。
+- 已验证：`swiftc -typecheck`、内嵌脚本语法 6/6、DOM 模拟、`node tests/traits.mjs`、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.1 与标识 `local.cloudpaw.pet`。`dist/CloudPaw-macOS.zip` SHA-256 `6c5f6d81d375da7799274a6892a1da36a86c950a510ffa5cb26a8e44c351d7c1`。
+- 待人工验收：应用内真实下载→替换→重启全流程、五子棋复制邀请后跨设备配对。
+
+## 2026-12-18 五子棋复制邀请信息
+联网五子棋表单在房间码输入框与「配对」之间新增「复制邀请信息」按钮：点击后用 `crypto.getRandomValues`（缺省回退 `Math.random`）从去掉 0/1/I/O 的字符集生成 10 位房间码，写入输入框，调用 `send('copy:来和我下五子棋吧！…输入房间码：' + k)` 由 Swift 写入 `NSPasteboard.general` 并回传 `copied()` 将按钮短暂改为「✓ 已复制」（1.6 秒后恢复），随后复用 `pair(k)` 自动开始等待配对；等待或已连接时按钮禁用，取消/失败后恢复。Swift `FiveWindow.userContentController` 新增 `copy:` 前缀处理。备份 `main.swift.before-invite-1797581520`。Swift typecheck、内嵌脚本语法 6/6、node 验证 500 次生成均符合 `^[A-Z0-9]{10}$` 且无歧义字符、回退分支通过；dev.sh 已重建重启；实机点击与跨设备邀请配对待人工确认。已随 v1.3.1 发布。
+## 2026-12-18 菜单一键更新
+「检查更新…」发现新版本时弹出「立即更新 / 前往 GitHub / 稍后」。选「立即更新」后下载 `releases/latest/download/CloudPaw-macOS.zip` 到临时目录，用 `ditto -x -k` 解压，校验新包 `CFBundleIdentifier=local.cloudpaw.pet`、版本严格高于当前 `releaseVersion` 且 `codesign --verify --strict` 通过；随后写入临时辅助脚本并启动 `/bin/sh`，待本进程退出后把旧 `.app` 改名备份、复制新包到原路径、`open` 重启并清理备份，复制失败则恢复旧包。仅在打包版（`local.cloudpaw.pet`）、路径为 `.app`、不在 App Translocation 且所在目录可写时执行，否则直接打开发布页；下载/解压/校验/启动失败弹「更新失败」并提供打开发布页，不触碰用户偏好。备份 `main.swift.before-self-update-1797581225`。Swift typecheck 通过，临时目录模拟替换脚本通过（替换、open、无残留）；dev.sh 已重建重启；真实 GitHub 下载与实机替换待验收。已随 v1.3.1 发布（1.3.0 用户需手动下载一次）。
 ## 2026-12-18 发布 v1.3.0
 - 版本号升至 `1.3.0`，包含奶茶鼠、大耳狗、20 件配饰装扮、性格动作分配、联网负局排行榜、单击资料卡、下班倒计时与 17:50/20:45 提醒；同步更新 README、AGENTS.md、CLAUDE.md 中的形象与榜单描述。
 - 已验证：`swiftc -typecheck`、内嵌脚本语法（6/6）、DOM 模拟、`node tests/traits.mjs`（jelly 41 / ink 41 / salary 65 / milk 77 / pup 65）、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.0 与标识 `local.cloudpaw.pet`。`dist/CloudPaw-macOS.zip` SHA-256 `9d5005dd2d56b1d6fa8ef130b7327ba282d15fcd96cc131e0e037c3e48cefd12`。

@@ -5,7 +5,7 @@
 ## 项目概况
 
 - 目录：`/Users/ivan/CloudPaw.jhXwwE`，公开仓库 `https://github.com/Ivan96660644/CloudPaw.git`，分支 `main`，无强推。
-- 当前基线：`v1.3.0`（提交 `ec7b230`），标签 `v1.1.0`、`v1.2.0`、`v1.3.0`。
+- 当前基线：`v1.3.1`（提交 `6c2b65b`），标签 `v1.1.0`、`v1.2.0`、`v1.3.0`、`v1.3.1`。
 - 客户端：单文件 `main.swift`（约 3400 行，macOS 13+，Intel 与 Apple Silicon），直接 `swiftc -module-name CloudPaw` 编译，无 Xcode 工程或 Swift Package。Swift 用 Cocoa、Carbon.HIToolbox、WebKit、CryptoKit 管理窗口、菜单、行为概率、工时、金币、计时与 MQTT；内联 HTML/CSS/SVG/JS 负责形象、表情、动画和命中测试，Swift 通过 `evaluateJavaScript` 与 `WKScriptMessageHandler` 双向通信。禁止把用户输入直接拼进 JS/HTML。
 - 云端：`worker/` 为 Cloudflare Workers + D1 工单板（`cloudpaw-board`，绑定 DB，表 `ticket`、`vote`），线上地址 `https://cloudpaw-board.cloudpaw-ivan96660644.workers.dev`，POST `/board`，操作 `list`/`add`/`vote`，15 天滚动下榜。
 - 本地后台：`ticket-server/` 为 Python 3.11+ Flask/Waitress（127.0.0.1:8765），数据与 Excel 在 `ticket-server/data/`，不提供下载路由。
@@ -39,7 +39,7 @@
 
 | 入口 | 内容 |
 |---|---|
-| `releaseVersion`、`checkRelease` | 版本号与 GitHub 更新检查（顶部 `let releaseVersion = "X.Y.Z"`，packages.sh 用 awk 读取） |
+| `releaseVersion`、`checkRelease`、`installRelease`、`runTool`、`updateMenuTitle` | 版本号、GitHub 更新检查与应用内一键更新（下载 zip → ditto 解压 → 校验 Info.plist 与 codesign → 辅助脚本等本进程退出后替换 .app 并 `open`）；顶部 `let releaseVersion = "X.Y.Z"`，package.sh 用 awk 读取 |
 | `themed`、`inkCSS`、`petHTML`、`frame`、`expression`、`payScene`/`pupScene` | 五套形象（果冻/线条/薪资/奶茶/大耳狗）、SVG、CSS/JS 动画、命中测试、道具层 |
 | `traits`、`faces`、`gestures`、`signatureFaces`、`salaryActions`/`salaryPools` | 表情池、性格节奏、菜单排序 |
 | `tick`、`suspend`、`CoinWallet`、`IdleClock`、`TapSeries`、`SecretClicks` | 工时计时、锁屏睡眠、提醒、金币、空闲与连点 |
