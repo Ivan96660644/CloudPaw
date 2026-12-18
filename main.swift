@@ -5,7 +5,7 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.2.0"
+let releaseVersion = "1.3.0"
 let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
 var checkingRelease=false
 func checkRelease(manual:Bool) {
@@ -50,13 +50,57 @@ cloudPawWindow.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
 let web = WKWebView(frame:cloudPawWindow.contentView!.bounds)
 web.setValue(false,forKey:"drawsBackground")
 cloudPawWindow.contentView!.addSubview(web)
+let accessories=["不佩戴","蝴蝶结","小皇冠","小雏菊","小鱼发夹","小绿芽","小橘子","双樱桃","星星夹","夏日草帽","软兔耳","棒球帽","贝雷帽","青蛙帽","小黄鸭","小蜜蜂","下雨云","魔法帽","圣诞帽","星月夹","珍珠奶茶"]
+let wearRules=accessories.indices.dropFirst().map { "[data-wear='\($0)'] #gear>:nth-child(\($0))" }.joined(separator:",")+"{display:inline}"
 var outfit=defaults.integer(forKey:"accessory")
+if !accessories.indices.contains(outfit){outfit=0}
 var ink=defaults.bool(forKey:"inkCat")
 var salary=defaults.bool(forKey:"salaryCat")
+var milk=defaults.bool(forKey:"milkMouse") && !salary && !ink
+var pup=defaults.bool(forKey:"cloudPup") && !milk && !salary && !ink
 let inkCSS=#"""
-.payArt,#payProps{display:none}
+.pupArt,#pupProps,.pupHang,.pup .jelly,.styles button.pupPick :is(.jelly,.milkArt,.payArt,.pen),.styles button:not(.pupPick) .pupArt{display:none}
+.pup .pupArt,.styles button.pupPick .pupArt,.pup .mood #pupProps,.pup :is(.nap,.pull,.flat) #pose,.pup .pull .pupHang{display:inline}
+.pup :is(.pull,.flat,.nap) #puff,.pup :is(.pull,.flat,.pupScene) .pupHug,.pup :is(.pull,.flat,.pupScene) .pupCloud,.pup .pupHat #gear{display:none}
+.pup #gaze,.pup #features,.styles button.pupPick #gaze{translate:0 -12px}
+.pup :is(#look,#closed,#mouth,#lip,#asking,#paw rect,#gear *),.styles button.pupPick #mouth{stroke:#6795c6}
+.pup .lookOn #eyes{opacity:0}
+.pup #beans g,.pup #paw g,.pup #badge{fill:#cbe9ff;stroke:#789fcd}
+.pup #note span{background:#f3faff;border-color:#bcd7ef;color:#456b97}
+.pupArt *{pointer-events:none}
+.pupArt .skin{pointer-events:visiblePainted}
+.pupArt .flop{transform-origin:68px 94px;animation:flop 3s ease-in-out infinite alternate}
+.pupArt .rightEar{transform-origin:156px 94px;animation-direction:alternate-reverse}
+@keyframes flop{from{transform:rotate(-5deg)}to{transform:rotate(6deg)}}
+.pup .pull .flop{animation:none;transform:rotate(-24deg)}
+.pup .pull .rightEar{transform:rotate(24deg)}
+#pupBody{transform-origin:112px 141px}
+.pup .pull #pupBody{translate:0 10px}
+.pup #face{transition:scale .52s ease,rotate .45s ease,transform .36s}
+.pup .mood #pose,.pup .mood #features{animation:none}
+.pup #breath{animation:pupBreathe 3.7s ease-in-out infinite}
+@keyframes pupBreathe{50%{transform:translateY(-2px)}}
+#pupCurl,.pup .flat:not(.pull) #face{display:none}
+.pup .flat:not(.pull) #pupCurl{display:inline;transform-origin:112px 194px;animation:tuckIn .55s ease-out}
+@keyframes tuckIn{0%{transform:translateY(-13px) rotate(-12deg)}65%{transform:rotate(4deg)}}
+#pupCurl .wrap{transform-origin:72px 117px;animation:wrapEar .55s ease-out}
+#pupCurl .far{transform-origin:152px 117px;animation-direction:normal;--spread:-32deg}
+@keyframes wrapEar{from{transform:rotate(var(--spread,32deg))}}
+#pupCurl .curlTail{transform-origin:143px 189px;animation:curlTail 4s ease-in-out infinite}
+@keyframes curlTail{12%,23%{transform:rotate(9deg)}18%,30%{transform:none}}
+.pup .patting .pupHug,.pup .patting .flop{animation:none}
+.pup .patting .pupHug{translate:0 8px}
+#pupWag,.pup .wagging #pupTail{display:none}
+.pup .wagging #pupWag{display:inline}
+.pup .patting #extra{stroke:#739bc7}
+.pup .nap #face{rotate:-8deg}
+.pup .pupHug{animation:flop 2.6s ease-in-out infinite alternate;transform-origin:112px 170px}
+#pupProps *{transition:none;pointer-events:none}
+.payArt,#payProps,#milkProps,.milkArt{display:none}
 .salary .payArt,.styles button.payPick .payArt{display:inline}
+.milk .milkArt,.styles button.milkPick .milkArt{display:inline}
 .salary .jelly,.styles .payPick .jelly,.styles .payPick .pen,.styles button:not(.payPick) .payArt{display:none}
+.milk .jelly,.milk .pen,.milk .payArt,.styles .milkPick .jelly,.styles .milkPick .pen,.styles .milkPick .payArt,.styles button:not(.milkPick) .milkArt{display:none}
 .salary #mouth,.salary #closed,.salary #lip{stroke:#513127}
 .salary #look,.salary #closed{stroke:#284d91}
 .salary #gaze{translate:0 -12px}
@@ -83,7 +127,7 @@ let inkCSS=#"""
 @keyframes payStep{50%{transform:translateY(-6px) scale(.98,1.03)}}
 @keyframes payStride{25%{transform:rotate(9deg)}75%{transform:rotate(-9deg)}}
 #gear>*{display:none}
-[data-wear="1"] #gear>:nth-child(1),[data-wear="2"] #gear>:nth-child(2),[data-wear="3"] #gear>:nth-child(3),[data-wear="4"] #gear>:nth-child(4),[data-wear="5"] #gear>:nth-child(5){display:inline}
+.ink #gear [fill="none"]{fill:none}
 .ink #gear *{fill:white;stroke:#111}
 .pen{display:none}
 .ink .pen{display:inline}
@@ -99,9 +143,58 @@ let inkCSS=#"""
 .ink #extra:not([fill="none"]):not([fill="#484250"]):not([fill="#28212b"]){fill:white}
 .ink #closed,.ink #mouth{stroke:#111;stroke-width:4.6}
 .ink #symbol{filter:grayscale(1)}
+.milk .mood #milkProps{display:inline}
+.milk #gaze,.milk #features,.styles .milkPick #gaze{translate:0 -13px}
+.milk .peek #gaze{translate:0 -8px}
+.milk .peek #ears{transform:none}
+.milk .milkPose .milkHands,.milk .milkHat #gear{display:none}
+.milk .milkPose #milkProps{stroke-width:3.7}
+.milk .milkPose #look{transition:none}
+.milk #milkProps text{font-family:system-ui}
+#milkLift,.milk .pull #puff,.milk .pull.nap .liftEyes{display:none}
+.milk .pull #milkLift,.milk .pull.nap .liftSleep{display:inline}
+.milk .pull #bounce{transform-origin:112px 52px}
+#milkBody{transform-origin:112px 125px;transition:transform .19s ease-out}
+.milk .pull .milkArm{transform-origin:112px 146px;animation:dangle .64s ease-in-out infinite alternate}
+.milk .pull .milkArm:last-child{animation-delay:-.64s}
+.milk .pull:not(.nap) .milkFeet{transform-origin:112px 179px;animation:milkKick .38s ease-in-out infinite alternate}
+@keyframes milkKick{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+#milkProps *{transition:none}
+#milkProps [transform]{transform-origin:0 0}
+.milk #mouth,.milk #lip{stroke-width:4.8}
+.milk #gear{translate:0 6px}
+.milk #paw rect{fill:#fffaf1}
+.milk #badge{fill:#ffe6cd;stroke:#915c57}
+.milk #note span{background:#fff7ea;border-color:#915c57;color:#6b4534}
+.milk #asking,.milk #paw rect{stroke:#915c57}
+.milk #reach>.skin,.milk #beans>.skin{fill:#fff7ec}
+.milk #beans g,.milk #paw g{fill:#ffb7c5;stroke:#c47b8c;stroke-width:1.4}
+.milk #tinyHeart path:first-child{fill:#ff9db2}
+.milk #tinyHeart path:last-child{stroke:#915c57}
+.milk #closed,.milk #mouth,.milk #lip{stroke:#915c57}
+.milk #look{stroke:#915c57;transform:scale(.62,1);transform-origin:112px 136px}
+.milk #mouth{transform:scaleX(1.25);transform-origin:112px 148px}
+.milk #closed{transform:scale(.62,1);transform-origin:112px 136px}
+.milk .mood.lookOn #eyes{opacity:0}
+.salary #puddle{stroke:#523629;fill:#fffefa}
+.milk #puddle{stroke:#915c57;fill:#fffdf8}
+.salary #softFace>path{stroke:#294e91;stroke-width:6}
+.salary #softFace g{fill:#ff8589}
+.milk #softFace>path{stroke:#915c57;transform-origin:112px 144px;transform:scaleX(.62)}
+.milk #softFace g{fill:#ffbdc3}
+.ink #softFace>path{stroke:#111;stroke-width:5}
+.ink #puddle{stroke:#111;stroke-width:4.8}
+#softFace{transition:none}
+#loaf #meltFur,#loaf #meltEars,#loaf #meltWhiskers{transition:none;transform-origin:0 0}
+.milk #puff>.skin{stroke:#915c57}
+.milk #puff .closedPay{stroke:#915c57}
+.milk #features{stroke:#915c57}
+.milk #open{fill:#ff96a8}
+.milk #heart{fill:#ff9db4}
+.milk #gear *{stroke:#915c57}
 """#
-func themed(_ html:String,style:Bool=ink,pay:Bool=salary,wear:Int=outfit)->String{
-    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(pay ? "salary":style ? "ink":"")\"><head><style>"+inkCSS+"</style>"+html
+func themed(_ html:String,style:Bool=ink,pay:Bool=salary,milkMouse:Bool=milk,puppy:Bool=pup,wear:Int=outfit)->String{
+    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(pay ? "salary":style ? "ink":milkMouse ? "milk":puppy ? "pup":"")\"><head><style>"+inkCSS+wearRules+"</style>"+html
 }
 let petHTML=#"""
 <meta charset="utf-8"><style>
@@ -126,7 +219,7 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 .shut #eyes{transform:scaleY(.05)}
 .sleep #pose{transform:scale(1.035,.88)}
 #loaf,.flat #pose{display:none}
-.flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
+html:not(.pup) .flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
 #softFace{transition:none;transform-origin:112px 144px}
 .rub #paws{animation:rub .65s infinite alternate}
 @keyframes rub{from{transform:translateY(-47px) scaleX(.7)}to{transform:translateY(-58px) scaleX(.56)}}
@@ -229,15 +322,50 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
  <path class="liftSleep" stroke="#294e91" fill="none" d="M76 108q8 7 16 0M132 108q8 7 16 0"/>
  <path fill="#ff9296" d="M106 118c0-7 12-7 12 0s-12 9-12 0Z"/>
 </g>
+<g id="milkLift" fill="#fffdf9" stroke="#915c57" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+ <g id="milkBody">
+  <path class="milkFeet skin" d="M84 174Q79 210 94 209Q104 209 105 189H119Q120 209 130 209Q145 210 140 174Z"/>
+  <path class="skin" d="M84 128Q76 156 83 178Q91 193 112 193T141 178Q148 156 140 128"/>
+  <path class="milkArm" d="M79 137Q65 175 81 177Q94 178 95 151"/>
+  <path class="milkArm" d="M145 137Q159 175 143 177Q130 178 129 151"/>
+ </g>
+ <g fill="#f8cfa4"><circle cx="79" cy="72" r="13"/><circle cx="145" cy="72" r="13"/></g>
+ <path class="skin" stroke="none" d="M69 88Q112 53 155 88C204 76 208 153 155 150L112 145L69 150C16 153 20 76 69 88Z"/>
+ <path fill="#f8cfa4" stroke="none" d="M69 88Q80 72 99 66C106 63 105 51 112 51S118 63 125 66Q144 72 155 88C135 96 135 111 112 111S89 96 69 88Z"/>
+ <path fill="none" d="M69 88Q80 72 99 66C106 63 105 51 112 51S118 63 125 66Q144 72 155 88M72 88C17 74 23 172 93 144M152 88C207 74 201 172 131 144"/>
+ <path fill="none" stroke-width="3" d="M106 68l-5 6M118 68l5 6"/>
+ <g stroke="none"><ellipse cx="60" cy="116" rx="12" ry="7" fill="#ffe0df"/><ellipse cx="164" cy="116" rx="12" ry="7" fill="#ffe0df"/><ellipse cx="112" cy="111" rx="5" ry="3.6" fill="#915c57"/></g>
+ <path class="liftEyes" stroke-width="8" d="M96 95v11M128 95v11"/>
+ <path class="liftEyes" fill="#ffb4b6" stroke-width="4" d="M106 124a6 7 0 1 0 12 0a6 7 0 1 0-12 0Z"/>
+ <path class="liftSleep" fill="none" d="M88 102q8 8 16 0M120 102q8 8 16 0M100 119q6 6 12 0q6 6 12 0"/>
+</g>
 <g id="puff">
 <path class="skin" fill="white" stroke="#171518" stroke-width="4" d="M112 195 C61 195 42 183 45 154 Q41 134 54 121 Q58 101 78 96 Q92 84 112 88 Q133 84 146 96 Q166 101 170 121 Q183 134 179 154 C182 183 163 195 112 195Z"/>
 <g class="payArt">
 <path fill="#caab90" stroke="none" d="M47 153Q47 131 56 123Q63 103 79 98Q112 80 145 98Q166 105 168 123Q178 134 177 153C141 160 134 111 112 111S83 160 47 153Z"/>
 <path fill="#ffc4d1" d="M46 174Q112 150 178 174Q190 198 164 198H60Q35 198 46 174Z" stroke-width="4"/>
 </g>
+<g class="milkArt">
+ <circle class="skin" cx="84" cy="100" r="11" fill="#f8cfa4" stroke="#915c57" stroke-width="4.2"/>
+ <circle class="skin" cx="140" cy="100" r="11" fill="#f8cfa4" stroke="#915c57" stroke-width="4.2"/>
+ <path class="skin" fill="#f8cfa4" stroke="#915c57" stroke-width="4.2" stroke-linejoin="round" d="M112 90 C132 90 150 96 162 110 C170 120 172 134 168 146 C150 152 132 146 112 132 C92 146 74 152 56 146 C52 134 54 120 62 110 C74 96 92 90 112 90Z"/>
+ <g fill="#ffe0e1"><ellipse cx="68" cy="160" rx="11" ry="6"/><ellipse cx="156" cy="160" rx="11" ry="6"/></g>
+</g>
 <path class="closedPay" fill="none" stroke="#171518" stroke-width="4.5" stroke-linecap="round" d="M77 151q9 8 18 0M129 151q9 8 18 0"/>
 </g><g id="loaf">
+<g class="payArt"><path id="meltTail" fill="#caab90" stroke="#523629" stroke-width="4.6"/></g>
+<g class="milkArt" id="meltEars" fill="#f8cfa4" stroke="#915c57" stroke-width="4">
+<circle cx="75" cy="98" r="13"/><circle cx="149" cy="98" r="13"/></g>
 <path id="puddle" class="skin" fill="white" stroke="#201a21" stroke-width="4" stroke-linejoin="round"/>
+<clipPath id="poolClip"><use href="#puddle"/></clipPath>
+<g clip-path="url(#poolClip)">
+<g id="meltFur">
+<path class="payArt" fill="#caab90" d="M0 10H224V164L186 155L191 166Q148 170 135 132Q112 92 89 132Q76 170 33 166L38 155L0 164Z"/>
+<path class="milkArt" fill="#f8cfa4" d="M42 10H182L154 115Q132 112 112 130Q92 112 70 115Z"/>
+</g>
+<g class="pen" stroke="#151515" stroke-width="3.5" stroke-linecap="round" id="meltWhiskers" fill="none"><path d="M25 132l28 6M26 151l27-4M199 132l-28 6M198 151l-27-4"/></g>
+</g>
+<path id="poolBorder" fill="none" stroke-width="4.5" stroke-linejoin="round"/>
 <g id="softFace">
 <g fill="#ffb0bf"><ellipse cx="64" cy="152" rx="11" ry="5"/><ellipse cx="160" cy="152" rx="11" ry="5"/></g>
 <path stroke="#171518" stroke-width="4" stroke-linecap="round" fill="none" d="M74 135q9 5 18 0 M132 135q9 5 18 0 M102 146q5 8 10 0q5 8 10 0"/>
@@ -260,6 +388,17 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <path stroke-width="3" d="M52 120l-7-8M60 113l-3-9M168 114l5-10M175 121l8-7"/></g>
 </g>
 <g id="pose"><g id="breath">
+<g id="pupCurl" stroke="#80a4d5" stroke-width="3.7" fill="white" stroke-linejoin="round" stroke-linecap="round">
+ <ellipse cx="112" cy="203" rx="55" ry="7" fill="#accffa" opacity=".35" stroke="none"/>
+ <path class="skin" d="M57 163Q49 145 59 130Q58 105 82 98Q92 84 111 90Q134 84 146 98Q168 103 167 128Q179 141 168 161Q173 184 152 193Q140 209 116 202Q95 209 79 197Q56 192 57 163Z"/>
+ <path class="skin" d="M69 132Q71 106 112 105Q154 106 155 132L148 164Q115 186 75 164Z" stroke="none"/>
+ <path fill="none" d="M84 139q6 7 13 0M127 139q7 7 13 0M103 151q4 7 9 1q5 6 9-1"/>
+ <g fill="#ffdbe7" stroke="none"><ellipse cx="81" cy="151" rx="9" ry="5"/><ellipse cx="143" cy="151" rx="9" ry="5"/></g>
+ <path class="skin wrap" d="M73 113C42 122 42 175 72 187C99 198 113 169 90 164Q66 158 73 130"/>
+ <path class="skin wrap far" d="M151 113C182 122 182 175 152 187C125 198 111 169 134 164Q158 158 151 130"/>
+ <path class="skin" d="M87 174Q89 157 107 162L112 167Q127 152 137 174"/>
+ <path class="skin curlTail" fill="#eef6ff" d="M153 181C147 210 80 209 82 182C83 166 108 166 111 179Q113 190 99 185Q119 197 140 180"/>
+</g>
 <g id="face">
 <g id="ears"><g class="payArt" stroke="#523629" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="#fffefa">
  <path class="payTail skin" fill="#c9a588" d="M147 175Q175 184 188 163C198 147 211 169 199 183Q184 201 147 191Z"/>
@@ -268,7 +407,10 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
  <path stroke="#ff8283" stroke-width="4" d="M56 134l-2 5m10-5-2 5m98-5-2 5m11-5-2 5"/>
  <path class="payArms" fill="none" d="M69 153q-2 40 16 9M155 153q2 40-16 9"/>
 </g>
-
+<g class="milkArt" fill="#f8cfa4" stroke="#915c57" stroke-width="5">
+ <circle class="skin" cx="82" cy="89" r="12"/>
+ <circle class="skin" cx="142" cy="89" r="12"/>
+</g>
 <g class="pen" fill="none" stroke="#161616" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
 <path class="skin" fill="white" d="M45 117 Q47 111 53 106 Q53 84 59 68 Q63 64 88 84 Q107 80 135 83 Q152 70 161 67 Q167 68 170 105 C181 116 191 141 181 162 Q175 175 158 182 Q140 192 108 191 C73 192 44 181 39 157 Q34 137 45 117Z"/>
 <path stroke-width="3.4" d="M62 93l3-12 9 7M151 88l8-6 2 11M46 137l-22-4M45 148l-19 6M177 137q12-4 22-3M179 148l19 5"/>
@@ -278,7 +420,37 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <path stroke="#e595a6" stroke-width="3.7" d="M61 98l3-15 10 7M150 90l10-7 3 15"/>
 <path stroke="#332830" stroke-width="3.6" d="M48 140l-19-4M48 150l-18 5M176 140l19-4M176 150l18 5"/>
 </g><g class="jelly" fill="#ffb4c4"><ellipse cx="64" cy="153" rx="13" ry="7"/><ellipse cx="160" cy="153" rx="13" ry="7"/></g>
-<g id="gaze" fill="#171518"><g id="eyes"><path class="payArt" stroke="#294e91" stroke-linecap="round" stroke-width="9" d="M83 124v17M141 124v17"/><path class="pen" fill="#111" d="M77 131q1-7 6-6q6 1 5 9q-1 7-6 6q-6-1-5-9M136 132q0-7 5-7q6 0 6 8q0 7-6 7q-5 0-5-8"/><g class="jelly"><ellipse cx="83" cy="134" rx="8" ry="9"/><ellipse cx="141" cy="134" rx="8" ry="9"/><g fill="white"><circle cx="81" cy="131" r="2.6"/><circle cx="139" cy="131" r="2.6"/></g></g></g>
+<g class="milkArt" stroke="#915c57" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="#fffdf9">
+ <path class="skin" d="M79 151Q55 187 78 187Q78 209 89 207L94 202H130L135 207Q146 209 146 187Q169 187 145 151Z"/>
+ <path class="milkHands" d="M78 187L79 174M146 187L145 174"/>
+ <path class="skin" d="M73 105C26 97 18 157 60 166Q78 170 94 159Q112 149 130 159Q146 170 164 166C206 157 198 97 151 105Q113 81 73 105Z" stroke="none"/>
+ <path class="skin" fill="#f8cfa4" stroke="none" d="M70 105Q111 64 154 105C138 111 133 128 112 128S86 111 70 105"/>
+ <path fill="none" d="M71 105Q110 64 153 105M73 105C26 97 18 157 60 166Q78 170 94 159M130 159Q146 170 164 166C206 157 198 97 151 105"/>
+ <g stroke="none" fill="#ffe3e1"><ellipse cx="61" cy="131" rx="12" ry="7"/><ellipse cx="163" cy="131" rx="12" ry="7"/></g>
+ <ellipse fill="#915c57" stroke="none" cx="112" cy="126" rx="5" ry="3.5"/>
+</g>
+<g class="pupArt" fill="white" stroke="#80a4d5" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+ <path class="pupCloud skin" fill="#edf7ff" d="M50 210C12 215 15 179 44 181Q52 155 83 173Q111 158 143 171Q171 157 183 181C215 180 213 216 177 209Q158 226 120 213Q88 226 74 211Q61 217 50 210Z"/>
+ <g id="pupBody">
+  <path id="pupWag" class="skin" d="M85 177Q58 179 46 157C35 136 13 152 29 172Q49 196 85 192Z"/>
+  <path id="pupTail" class="skin" d="M86 191C34 211 52 153 77 168Q90 179 72 184Q66 178 74 177"/>
+  <path class="skin" d="M82 139Q61 166 78 191Q110 205 149 190Q163 170 140 139Z"/>
+  <ellipse class="skin" cx="83" cy="187" rx="16" ry="14"/><ellipse class="skin" cx="141" cy="187" rx="16" ry="14"/>
+ </g>
+ <g id="pupHead">
+ <path class="skin flop" d="M77 89C46 85 48 112 22 117C-16 126 16 184 62 140Q78 123 77 89Z"/>
+ <path class="skin flop rightEar" d="M147 89C178 85 176 112 202 117C240 126 208 184 162 140Q146 123 147 89Z"/>
+ <path class="skin" d="M55 116C45 164 86 147 112 149C152 151 179 154 169 116L164 94Q143 70 112 75Q81 70 60 94Z" stroke="none"/>
+ <path fill="none" d="M59 96Q79 70 112 75Q145 70 165 96M57 112C39 165 91 145 112 149C133 145 185 165 167 112"/>
+ <g fill="#ffdae6" stroke="none"><ellipse cx="71" cy="135" rx="11" ry="7"/><ellipse cx="153" cy="135" rx="11" ry="7"/></g>
+ </g>
+ <g class="pupHug">
+  <path fill="#ffedab" d="M106 145Q112 131 118 145L125 155L140 158Q147 159 141 166L130 177L132 193Q133 201 125 197L112 190L99 197Q91 201 92 193L94 177L83 166Q77 159 84 158L99 155Z"/>
+  <path id="pupPaw" d="M74 180C61 163 91 147 95 161Q100 169 81 176"/><path d="M150 180C163 163 133 147 129 161Q124 169 143 176"/>
+ </g>
+ <path class="pupHang" d="M75 150Q57 186 76 181L85 158M149 150Q167 186 148 181L139 158"/>
+</g>
+<g id="gaze" fill="#171518"><g id="eyes"><g class="pupArt" fill="#779fd3"><ellipse cx="83" cy="134" rx="6" ry="9"/><ellipse cx="141" cy="134" rx="6" ry="9"/></g><path class="payArt" stroke="#294e91" stroke-linecap="round" stroke-width="9" d="M83 124v17M141 124v17"/><path class="pen" fill="#111" d="M77 131q1-7 6-6q6 1 5 9q-1 7-6 6q-6-1-5-9M136 132q0-7 5-7q6 0 6 8q0 7-6 7q-5 0-5-8"/><g class="jelly"><ellipse cx="83" cy="134" rx="8" ry="9"/><ellipse cx="141" cy="134" rx="8" ry="9"/><g fill="white"><circle cx="81" cy="131" r="2.6"/><circle cx="139" cy="131" r="2.6"/></g></g><g class="milkArt"><path stroke="#915c57" stroke-width="7.5" stroke-linecap="round" fill="none" d="M97 124v12M127 124v12"/></g></g>
 <g stroke="#171518" stroke-width="3.5" stroke-linecap="round" fill="none">
 <path id="closed" d="M76 135q7 7 14 0M134 135q7 7 14 0"/>
 <path id="mouth" d="M101 144c0 9 11 9 11 0c0 9 11 9 11 0"/>
@@ -288,10 +460,25 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <g fill="white"><path d="M145 75C139 52 165 52 160 75C181 60 190 87 165 88C184 105 157 116 153 95C137 118 120 95 140 86C114 82 130 60 145 75Z"/><circle fill="#ffcf54" cx="152" cy="83" r="10"/></g>
 <g fill="#9cddf6"><path d="M121 88Q140 66 156 84L170 75V99L156 90Q140 107 121 88Z"/><circle cx="134" cy="86" r="2"/></g>
 <g fill="#9ed486"><path d="M112 82V62Q83 72 84 46Q107 42 112 62Q122 33 145 46Q139 68 112 62"/></g>
+<g fill="#ffb248"><path d="M85 83C72 38 152 38 139 83Q114 96 85 83Z"/><path fill="#99cb77" d="M111 54Q93 55 91 38Q107 35 111 54Q116 36 137 41Q130 57 111 54Z"/><path stroke="white" d="M93 67l4-5"/></g>
+<g fill="#ee6882"><path fill="#8bc989" d="M151 66Q123 74 120 52Q141 46 151 66Z"/><path fill="none" d="M137 85L151 65Q165 70 166 91"/><circle cx="135" cy="89" r="12"/><circle cx="166" cy="93" r="12"/><path stroke="white" d="M130 86l2-2M161 90l2-2"/></g>
+<g fill="#ffe074"><path d="M71 54L79 71L98 73L84 87L87 104L71 95L54 104L58 86L44 73L63 71Z"/><path fill="#fff3b0" d="M101 47l3 9 9 4-9 3-3 10-4-10-9-3 9-4Z"/></g>
+<g fill="#ffe69e"><ellipse cx="112" cy="80" rx="63" ry="12"/><path d="M70 77Q74 43 100 43H124Q151 43 154 77Z"/><path fill="#ed8874" d="M71 66Q112 71 153 66L155 78Q112 84 69 78Z"/><path fill="#fff9d9" d="M134 71q-10-15 3-15q5-12 11 0q16-1 4 12q4 14-10 7q-11 9-8-4Z"/></g>
+<g fill="#c9b8f6"><path d="M85 87Q46 34 63 29Q78 23 99 78Q108 24 125 31Q142 38 111 89Z"/><path stroke="#f8dbec" stroke-width="6" d="M69 43L87 74M122 46L107 74"/><path d="M72 88Q96 68 124 85L121 94Q99 83 77 98Z"/></g>
+<g fill="#91bded"><path d="M60 83Q67 50 100 48L113 42L125 48Q151 51 161 82Z"/><path d="M110 49V79" fill="none"/><path fill="#fffaf2" d="M102 62l8-6 9 6-4 11h-10Z"/><path fill="#6c91db" d="M62 80H159Q180 99 110 91Q67 88 62 80Z"/></g>
+<g fill="#ef969d"><path d="M75 88Q44 54 93 47Q131 36 159 60Q174 79 146 86Z"/><path fill="#b85e70" d="M73 79Q111 75 151 78L147 89H77Z"/><path d="M110 46l4-12" fill="none" stroke-width="6"/><circle cx="137" cy="67" r="6" fill="#fff4da"/></g>
+<g fill="#93d4a5"><circle cx="87" cy="60" r="13"/><circle cx="137" cy="60" r="13"/><path d="M68 86Q73 58 112 59Q151 58 156 86Q112 96 68 86Z"/><g fill="#fff"><circle cx="87" cy="60" r="8"/><circle cx="137" cy="60" r="8"/></g><path d="M87 59v2M137 59v2M104 73q8 9 16 0" fill="none"/></g>
+<g fill="#ffcc51"><path d="M89 78C75 64 84 42 103 46Q121 48 118 65Q128 72 141 58Q153 91 112 89Q91 89 89 78Z"/><path fill="#fd915c" d="M87 58l-14 6 14 5Z"/><circle cx="96" cy="58" r="2"/><path d="M104 73q9 9 22 1" fill="none"/></g>
+<g fill="#fff9dd"><ellipse cx="126" cy="63" rx="12" ry="18"/><ellipse cx="148" cy="62" rx="12" ry="18"/><ellipse fill="#ffda63" cx="137" cy="82" rx="25" ry="16"/><path stroke-width="6" d="M124 70v24M136 68v28"/><circle cx="151" cy="80" r="2"/></g>
+<g fill="#fffdf8"><path d="M70 82C48 81 48 54 74 55Q89 24 116 48Q146 37 151 57C180 52 181 84 157 84Z"/><path stroke="#73b7eb" stroke-width="5" d="M86 91l-4 7M112 91l-4 7M138 91l-4 7"/></g>
+<g fill="#8070b8"><path d="M68 78L103 37Q118 21 148 44L125 47L151 81Z"/><path fill="#ffbf6f" d="M76 68L141 66L151 80H67Z"/><ellipse cx="111" cy="83" rx="63" ry="9"/><path fill="#ffe998" d="M109 44l4 7 9 3-9 3-4 8-3-8-9-3 9-3Z"/></g>
+<g fill="#f68080"><path d="M67 78Q75 40 104 40Q139 32 162 71Q137 61 126 61L150 78Z"/><circle cx="165" cy="75" r="13" fill="#fffbec"/><rect x="59" y="72" width="96" height="19" rx="9" fill="#fffbec"/></g>
+<g fill="#fff0c1"><path d="M82 76C49 54 111 32 119 48Q85 71 137 73Q105 101 82 76Z"/><path fill="#ffcd61" d="M150 50l5 11 12 3-10 8 1 12-11-7-10 5 3-12-9-9 13-1Z"/></g>
+<g fill="#f4d7b5"><path d="M91 48H133L129 86Q112 93 95 86Z"/><path stroke-width="5" d="M116 48L126 27"/><rect x="86" y="44" width="52" height="10" rx="5" fill="#fff6ed"/><g fill="#83534b"><circle cx="104" cy="78" r="3"/><circle cx="115" cy="81" r="3"/><circle cx="124" cy="75" r="3"/></g><path fill="#ff8895" d="M112 72Q95 60 112 61Q129 60 112 72Z"/></g>
 </g>
 </g>
 <g id="paws"><use href="#paw" x="70" y="194"/><use href="#paw" x="154" y="194"/></g>
-</g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g><g id="payProps" stroke="#513127" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
+</g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g><g id="pupProps" stroke="#739ccc" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"></g><g id="payProps" stroke="#513127" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g><g id="milkProps" stroke="#915c57" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
 <g id="flower" stroke-linecap="round" stroke-width="2" stroke="#493341"><path d="M145 201l14-36" stroke="#457856" stroke-width="3"/><path fill="#90cc8f" d="M151 186q-18 0-14-12q11 1 14 12M150 191q8-16 18-9q-5 11-18 9"/>
 <path fill="#ff99b5" d="M159 149c9-10 17 0 11 8c14 4 6 17-3 13c-1 14-16 10-15 1c-14 6-17-10-7-13c-7-10 7-17 14-9Z"/><circle fill="#ffe37d" cx="158" cy="161" r="5"/></g>
 <g id="snack" stroke="#412435" stroke-width="1.6"><path fill="#ffac93" d="M111 173l8-4 26 32-15 8Z"/><path fill="white" d="M117 185l10-6 10 12-12 7Z"/><path fill="#d57247" d="M111 174q-8-14 7-5Z"/></g>
@@ -300,8 +487,11 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <script>
 const el=id=>document.getElementById(id), classes=document.body.classList
 let until=0,blink=0,next=0,timer,mode=''
+let giftReply=null
 function gift(i,p){
  act(['tease','bouquet','treat'][i],i===0?8000:3500)
+ // Keep the original gift on screen before the short thank-you expression.
+ giftReply={at:until-1550,kind:['coin','flower','snack'][i],p}
  const style=traits[p]
  say(style.gifts[i],2500)
  const poses=[['rotate(-6deg)','rotate(6deg)'],['scale(.96,.91)','rotate(-4deg)'],['scaleY(.91)','scaleY(.96)'],['translateX(5px)','rotate(7deg)'],['skewX(5deg)','rotate(-3deg)']][p]
@@ -313,7 +503,7 @@ function record(i){
  b.getAnimations().forEach(a=>a.cancel())
  b.animate(i?['none','rotate(-13deg)','rotate(6deg)','rotate(-10deg)','none']:['none','translateX(-7px)','translate(12px,-15px)','translateX(7px)','none'],{duration:780,easing:'ease-in-out'})
  symbol.animate([{opacity:0},{opacity:1},{opacity:0,transform:'translateY(-18px)'}],850)
- if(i&&!classes.contains('peek')&&!classes.contains('nap')){expression(17);until=Date.now()+1050}
+ if(i&&!classes.contains('peek')&&!classes.contains('nap')){expression(isPup()?102:isSalary()?42:17);until=Date.now()+1050}
  else act(i?'happy':'tilt',820)
  say(i?'咕噜咕噜～':'快去快回～',1050)
 }
@@ -335,7 +525,7 @@ function releasePaw(p,seconds){
  classes.remove('holding')
  if(seconds<.32){pet(p,true);return}
  const reply=['拉钩！再玩一次吧～','手心暖暖的…','再握一小会儿嘛','握住你啦 ♡','嗯，允许再握一次']
- expression(seconds>=1.5?traits[p].hold:[21,23,26,27,30][p])
+ expression(seconds>=1.5&&Math.random()<.45?traits[p].hold:reaction('grip',p))
  say(reply[p],2600)
 }
 // Matching cubic segments let the cheeks spread after the ears sink.
@@ -343,7 +533,14 @@ const roundHead='M112 83 C103 83 94 84 87 85 C76 78 63 64 59 70 C54 79 51 99 51 
 const pool='M112 158 C98 158 85 158 71 162 C62 161 54 149 49 154 C46 158 47 165 39 169 C32 173 11 174 10 185 C9 196 36 193 50 194 C66 194 76 202 112 198 C136 195 148 203 174 195 C192 193 216 198 214 185 C213 177 188 173 179 168 C173 165 174 151 167 153 C160 155 158 163 148 161 C136 159 122 158 112 158Z'
 const coords=d=>d.match(/\d+/g).map(Number),fromHead=coords(roundHead),toPool=coords(pool)
 let meltingAt=0
+function milkPool(s,w){
+ const y=102+55*s+w,x=40-29*s
+ return `M112 ${y} Q${x+28} ${y} ${x+21} ${y+15-8*s}
+ C${x-9} ${y+20} ${x-14} 195 ${x+20} 195 Q112 203 ${204-x} 195
+ C${238-x} 195 ${233-x} ${y+20} ${203-x} ${y+15-8*s} Q${196-x} ${y} 112 ${y}Z`
+}
 function melt(now){
+ if(isPup())return
  const age=now-meltingAt
  const ease=v=>v*v*(3-2*v)
  const sink=ease(Math.min(1,Math.max(0,age/1050),(Math.max(0,until-now))/720))
@@ -355,17 +552,67 @@ function melt(now){
    const wave=vertical ? (toPool[k]<177?1.6:0) : (toPool[k]-112)*.029
    return (fromHead[k]+(toPool[k]-fromHead[k])*f+wave*ripple).toFixed(2)
  })
- el('puddle').setAttribute('d',outline)
+ const shape=isMilk() ? milkPool(sink,ripple) : outline
+ el('puddle').setAttribute('d',shape)
+ const border=el('poolBorder')
+ border.setAttribute('d',shape)
+ border.setAttribute('stroke',isMilk()?'#915c57':isSalary()?'#523629':'none')
+ const top=(isMilk()?19+55*sink:75*sink)+ripple
+ el('meltFur').setAttribute('transform','translate(112 '+(83+top)+') scale('+(1+.28*sink)+' '+(1-.68*sink)+') translate(-112 -83)')
+ el('meltEars').setAttribute('transform','translate(112 '+(104+51*sink+ripple)+') scale('+(1+.53*sink)+' '+(1-.23*sink)+') translate(-112 -98)')
+ el('meltTail').setAttribute('d','M144 180Q177 181 184 '+(154-8*ripple)+'C197 '+(126-6*ripple)+' 217 161 192 184Q175 199 145 192Z')
+ const whiskers=el('meltWhiskers')
+ whiskers.setAttribute('transform','translate(112 '+(144+35*sink+ripple)+') scale('+(1+.14*sink)+' '+(1-.42*sink)+') translate(-112 -144)')
  el('softFace').style.transform='translateY('+(35*sink+ripple)+'px) scale(1,'+(1-.38*sink)+')'
 }
-function clearPay(){
- const layer=el('payProps')
- layer.getAnimations({subtree:true}).forEach(a=>a.cancel())
- layer.replaceChildren()
- classes.remove('prop','hat')
+let pupMoves=[]
+function stopPupMotion(){
+ for(const motion of pupMoves)motion.cancel()
+ pupMoves=[]
+ classes.remove('patting','wagging')
 }
-function act(m,ms){if(classes.contains('holding'))return;if(mode==='mood')clearPay();classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
+function clearPay(){
+ stopPupMotion()
+ for(const id of ['payProps','milkProps','pupProps']){
+  const layer=el(id)
+  layer.getAnimations({subtree:true}).forEach(a=>a.cancel())
+  layer.replaceChildren()
+ }
+ classes.remove('prop','hat','lookOn','milkPose','milkHat','pupScene','pupHat')
+}
+function act(m,ms){if(classes.contains('holding'))return;giftReply=null;if(mode==='mood')clearPay();classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
+// Keep the feet planted. Animate each joint about its own pivot.
+function pupMotion(p,count,grip=false){
+ stopPupMotion()
+ classes.add('patting')
+ const pleased=count<=3, dizzy=count>6, side=count%2?1:-1
+ const energy=[1.15,.78,.62,1,.72][p]
+ const duration=dizzy?2450:pleased?1050/energy:930
+ function joint(node,pivot,keys,ms=duration,delay=0){
+   const frames=keys.map(transform=>({transform,transformOrigin:pivot,easing:'ease-in-out'}))
+   pupMoves.push(node.animate(frames,{duration:ms,delay}))
+ }
+ const turns=angles=>angles.map(v=>'rotate('+v+'deg)')
+ const tilt=side*(grip?9:7)*energy
+ const head=dizzy?['none','rotate(-12deg)','rotate(13deg)','translateY(9px) rotate(-10deg)','translateY(9px) rotate(-10deg)','none']:
+   pleased?['none','translateY(-6px) rotate('+tilt+'deg)','translateY(-3px) rotate('+tilt+'deg)','translateY(2px)','none']:
+   turns([0,side*13,-side*8,side*5,0])
+ for(const id of ['pupHead','features','gear'])joint(el(id),'112px 135px',head)
+ el('pupHead').querySelectorAll('.flop').forEach((ear,k)=>{
+   const dir=k?-1:1
+   const arc=pleased?[0,17,-9,12,-4,0]:dizzy?[0,-13,-25,-25,0]:[0,-27,-20,-25,0]
+   joint(ear,k?'156px 94px':'68px 94px',turns(arc.map(a=>a*dir*energy)),duration,45+k*65)
+ })
+ if(pleased){
+   classes.add('wagging')
+   joint(el('pupWag'),'80px 183px',turns([0,19,-24,18,-22,15,-17,9,0]),duration*1.25)
+   joint(el('pupPaw'),'76px 178px',turns([0,-92,-48,-87,0]),duration,100)
+   if(el('lip').getAttribute('fill')==='#ffacbd')
+     joint(el('lip'),'112px 146px',['none','translateY(2px)','none','translateY(2px)','none'],duration)
+ }
+}
 function jig(){
+ if(isPup())return
  let b=el('bounce');b.getAnimations().forEach(a=>a.cancel())
  b.animate((['none','scale(1.13,.81) rotate(-5deg)','scale(.91,1.1) rotate(4deg)','scale(1.04,.96)','none']).map(transform=>({transform,easing:'ease-in-out'})),640)
 }
@@ -442,11 +689,273 @@ function peekGesture(p){
  if(p===2||p===4)blink=Date.now()+(p===2?1200:400)
 }
 const isSalary=()=>document.documentElement.classList.contains('salary')
+const isMilk=()=>document.documentElement.classList.contains('milk')
+const isPup=()=>document.documentElement.classList.contains('pup')
+function pupScene(i){
+ if(!isPup()||i<101)return
+ const layer=el('pupProps')
+ classes.add('pupScene')
+ const bob=['none','translateY(-5px)','none']
+ const path=(d,f='none')=>'<path fill="'+f+'" d="'+d+'"/>'
+ function piece(markup,frames=[],ms=900,origin='112px 150px',delay=0){
+   const g=document.createElementNS('http://www.w3.org/2000/svg','g')
+   layer.append(g);g.innerHTML=markup;g.style.transformOrigin=origin
+   if(frames.length)g.animate(frames.map(transform=>({transform})),{duration:ms,iterations:Infinity,easing:'ease-in-out',delay})
+ }
+ function face(eyes,mouth='M102 145q4 10 10 0q6 10 10 0',width=9.5,fill='none'){
+   el('look').setAttribute('d',eyes)
+   el('look').setAttribute('stroke-width',width)
+   el('lip').setAttribute('d',mouth)
+   el('lip').setAttribute('fill',fill)
+   el('extra').setAttribute('d','')
+ }
+ const eyesHappy='M76 134q10-14 20 0M128 134q10-14 20 0'
+ const blue='#acdfff',pink='#ffbace',gold='#ffedac',white='white'
+ const oval=(x,y,r,h=r,c=white)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+h+'" fill="'+c+'"/>'
+ const box=(x,y,w,h,c,r=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>'
+ const paws=(w=26,y=172)=>oval(112-w,y,9,8)+oval(112+w,y,9,8)
+ const sway=['rotate(-7deg)','rotate(7deg)','rotate(-7deg)']
+ const closed='M74 132q9 9 18 0M132 132q9 9 18 0',grin='M103 143h18q-9 23-18 0Z'
+ const smile=()=>face(eyesHappy,grin,4,pink)
+ const hat=()=>classes.add('pupHat')
+ face('M83 131v5M141 131v5',undefined,10)
+ switch(i){
+ case 101:
+  smile();piece(path('M81 177Q63 171 55 153C49 138 69 134 73 149Q76 156 92 159',white),sway,550,'85px 170px');break
+ case 102:
+  piece(path('M82 158H142L135 204H89Z',gold)+oval(112,158,30,5)+path('M112 138V161')+oval(104,190,3,3,blue)+oval(120,182,3,3,blue)+oval(125,195,3,3,blue)+paws(),bob,1500);break
+ case 103:
+  smile();piece(oval(112,181,75,28,gold)+oval(112,173,75,25,blue)+oval(112,164,43,11)+path('M55 169l7 4M86 188l6 -3M122 184l8 3M166 174l5 -6')+paws(32,159),sway,2100);break
+ case 104:
+  piece(path('M74 174L40 91')+oval(37,70,26,30,blue)+oval(46,57,5,8)+oval(74,172,10),sway,1800,'74px 174px');break
+ case 105:
+  face(closed,undefined,4);hat();piece(path('M64 87Q106 8 175 73L144 63L155 86Z',blue)+oval(176,73,9)+box(65,76,94,13,white)+box(48,151,128,55,'#d4ecff',24)+paws(35,154),bob,2600);break
+ case 106:
+  smile();piece(path('M112 202C32 154 93 131 112 160C131 131 192 154 112 202Z',pink)+paws(33),sway);break
+ case 107:
+  piece(path('M65 147L112 158L159 147V190L112 204L65 190Z',blue)+path('M112 158V203M75 161l24 6M126 167l22 -6')+paws(46),bob,1900);break
+ case 108:
+  piece(box(52,173,120,27,blue)+paws(29,175)+path('M69 177L56 144M97 182h30M97 189h20'),['none','translateX(5px)','none'],390);break
+ case 109:
+  piece(box(48,150,128,46,'#c3dcfa')+box(42,195,140,7,white)+oval(112,173,7));piece(paws(53,156),bob,300);break
+ case 110:
+  piece(box(68,155,88,40,blue,14)+box(94,162,36,25,white)+path('M77 175H89M83 169V181')+oval(143,174,4,4,pink)+paws(47,182),sway,620);break
+ case 111:
+  piece(path('M46 179H178')+[44,56,168,180].map(x=>box(x,158,10,42,blue)).join('')+paws(32,179),['none','translateY(-28px)','none'],1250);break
+ case 112:
+  smile();piece(box(74,158,76,44,blue)+box(69,151,86,14,white)+box(106,151,12,51,pink)+path('M112 151Q76 126 87 151H137Q148 126 112 151',pink)+paws(39),bob);break
+ case 113:
+  hat();smile();piece(path('M83 84V66Q58 42 92 43Q112 22 132 43Q166 42 141 66V84Z',white)+box(81,74,62,11,white));piece(path('M91 173H133L128 201H96Z',blue)+oval(112,172,23,12)+oval(112,158,5,5,pink)+paws(27,182),bob);break
+ case 114:
+  hat();smile();piece(path('M82 80L104 30L134 80Z',pink)+oval(104,30,6,6,gold)+path('M92 60L118 52')+paws(54,146),sway,640);break
+ case 115:
+  piece(box(59,101,45,32,'none',12)+box(120,101,45,32,'none',12)+path('M104 114H120'));piece(oval(119,149,11)+path('M126 154L140 172'),bob);break
+ case 116:
+  face('M73 124l18 8v6M151 124l-18 8v6','M105 151q7-8 14 0',5);piece(path('M81 157C65 169 104 190 123 179Q132 169 104 165L90 157',white)+path('M139 157C159 169 112 190 100 179Q91 169 121 164L133 157',white),bob,420);break
+ case 117:
+  face(closed,'M105 150q7-7 14 0',4);piece(oval(81,134,4,8,blue)+oval(142,136,4,8,blue),['none','translateY(19px)','none']);piece(path('M61 177L85 144L109 181Z','#def5ff')+oval(72,165,8),bob);break
+ case 118:
+  piece(path('M72 179L49 102')+path('M47 65L53 78L68 81L56 92L60 107L46 99L32 107L35 91L24 81L40 78Z',gold)+oval(72,179,10),sway,790,'72px 179px');break
+ case 119:
+  hat();face(closed,undefined,4);piece([84,101,120,139].map((x,j)=>oval(x,76,10,10,j%2?pink:gold)).join('')+paws(10),bob,2100);break
+ case 120:
+  piece(path('M61 109H163L154 128Q128 140 122 112H102Q96 140 70 128Z','#486288')+path('M72 115l6 6M139 115l6 6'));piece(path('M88 176L53 161Q37 143 62 149L97 158M122 160L170 135Q192 134 173 151L143 177',white),sway);break
+ case 121:
+  piece(oval(112,177,36,19,blue)+path('M144 177L166 160V194Z',blue)+oval(91,174,3)+path('M110 167q-9 9 0 18')+paws(26,188),sway);break
+ case 122:
+  piece(box(51,154,122,51,'#ffe5bf')+path('M51 154L31 176H92L112 154L132 176H193L173 154Z',gold)+paws(32,151),bob);break
+ case 123:
+  face('M82 131v5M149 127l-15 6 15 6',grin,5,pink);piece(oval(78,148,14,14,pink)+oval(78,161,10),sway,660);break
+ case 124:
+  face(closed,undefined,4);piece(oval(112,177,24,24,pink)+path('M91 165L122 198M101 157L133 189M123 155L93 192M133 166L102 198Q61 209 42 191')+paws(),sway);break
+ }
+}
+function milkScene(i){
+ const layer=el('milkProps')
+ if(!isMilk()||!((i>=53&&i<=64)||(i>=77&&i<=100)))return
+ const bob=['none','translateY(-5px)','none']
+ const path=(d,f='none')=>'<path fill="'+f+'" d="'+d+'"/>'
+ function piece(markup,frames=[],ms=900,origin='112px 150px',delay=0){
+   const g=document.createElementNS('http://www.w3.org/2000/svg','g')
+   layer.append(g);g.innerHTML=markup;g.style.transformOrigin=origin
+   if(frames.length)g.animate(frames.map(transform=>({transform})),{duration:ms,iterations:Infinity,easing:'ease-in-out',delay})
+ }
+ function face(eyes,mouth='M102 145q4 10 10 0q6 10 10 0',width=9.5,fill='none'){
+   el('look').setAttribute('d',eyes)
+   el('look').setAttribute('stroke-width',width)
+   el('lip').setAttribute('d',mouth)
+   el('lip').setAttribute('fill',fill)
+   el('extra').setAttribute('d','')
+ }
+ const eyesHappy='M76 134q10-14 20 0M128 134q10-14 20 0'
+ const eyesRound='M84 132a11 12 0 1 0 22 0a11 12 0 1 0 -22 0M126 132a11 12 0 1 0 22 0a11 12 0 1 0 -22 0'
+ const grin='M98 143q14-5 28 0q-3 20-14 20t-14-20Z'
+ const tongue=path('M105 141q7-4 14 0q-2 9-7 9t-7-9Z','#ff8fa2')
+ const star='M0-13Q2-2 10 0Q2 2 0 13Q-2 2-10 0Q-2-2 0-13Z'
+ const scene=i>=77?i:i-52
+ const wink='M84 127v10M149 126l-13 6 13 5'
+ const plain='M84 127v10M140 127v10'
+ const calm='M75 132q9 9 18 0M131 132q9 9 18 0'
+ const wave=['rotate(-9deg)','rotate(9deg)','rotate(-9deg)']
+ const pulse=['scale(.9)','scale(1.08)','scale(.9)']
+ const pink='#ffa5a1', cream='#ffdcab', cocoa='#915c57'
+ const dot=(x,y,r,fill)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'"/>'
+ const mark=(x,y,text)=>'<text x="'+x+'" y="'+y+'" font-size="31" font-weight="800" stroke="none" fill="'+cocoa+'">'+text+'</text>'
+ const hands=path('M76 177q10-21 21-7q6 15-16 15M148 177q-10-21-21-7q-6 15 16 15','white')
+ const chin=path('M79 187Q92 180 101 149Q119 135 115 158Q104 190 92 194','white')
+ const at=(x,y,d)=>'<g transform="translate('+x+' '+y+')">'+d+'</g>'
+ const shine=at(179,81,path(star,'#ffda75'))
+ if(i>=77)classes.add('milkPose')
+ if([89,96,99,100].includes(i))classes.add('milkHat')
+ switch(scene){
+ case 77:
+   face(wink,smile,6);piece(chin,bob,870);break
+ case 78:
+   face(wink,smile,6)
+   piece(path('M143 188Q121 158 146 157Q150 131 158 140L159 157Q184 157 163 181Z','white'),wave,660,'145px 182px');piece(shine,pulse);break
+ case 79:
+   face('', 'M104 148h16')
+   piece(dot(94,117,12,'white')+dot(130,117,12,'white')+path('M82 117h24M118 117h24M94 118v4M130 118v4'),['none','translateY(3px)','none'],1850);break
+ case 80:
+   face('',grin,5,pink)
+   piece([95,129].map(x=>dot(x,116,11,cocoa)+'<circle cx="'+(x-3)+'" cy="112" r="4" stroke="none" fill="white"/>').join(''),pulse,950,'112px 116px')
+   piece('<ellipse cx="119" cy="155" rx="3" ry="7" fill="#9edbff" stroke="none"/>',['none','translateY(19px)'],810);break
+ case 81:
+   face(eyesRound,pout,4.5);piece(mark(167,87,'?'),wave,710,'176px 79px')
+   el('bounce').animate(['none','rotate(-10deg)','rotate(-8deg)','none'].map(transform=>({transform})),3100);break
+ case 82:
+   face(calm,'M99 155a13 15 0 1 0 26 0a13 15 0 1 0-26 0',5,pink)
+   piece(chin,bob,1250);piece(mark(158,90,'zZ'),bob,1500);break
+ case 83:
+   face('M72 123l20 10m-7 0v6M152 123l-20 10m7 0v6',pout,6)
+   piece(path('M77 165Q94 190 132 170Q145 151 91 172M147 166Q141 198 92 177Q74 153 121 172','white'),bob,480)
+   piece(path('M43 96q-25-4-17-14q-8-19 11-13q11-10 13 7l-2 12M181 96q25-4 17-14q8-19-11-13q-11-10-13 7l2 12','white'),pulse,620);break
+ case 84:
+   face(eyesHappy,grin,5,pink)
+   piece(path('M73 128q-26-10-17 3q7 6 17-3M151 128q26-10 17 3q-7 6-17-3','#93ceef'),['scaleX(.9)','scaleX(1.8)'],580)
+   piece(hands,bob,340);break
+ case 85:
+   face('M72 121h20M131 120q9-10 19 0M84 130v7M140 130v7','M104 149h16',6)
+   piece(chin,wave);piece(dot(176,70,13,'#ffdc70')+path('M171 86h10M175 92h3M157 55l-5-5M195 55l5-5'),pulse,880,'176px 70px');break
+ case 86:
+   face(wink,smile,6)
+   piece(path('M112 199C40 158 93 135 112 158C133 134 183 159 112 199Z',pink)+hands,pulse,890,'112px 174px');break
+ case 87:
+   face(plain)
+   piece(path('M68 190H156V198H68ZM112 198v12M98 210h28',cream))
+   piece(path('M98 150H126C114 168 152 175 128 189H96C72 175 110 168 98 150Z','#de906e')+path('M99 156h26M92 178q18 6 40 0'),['scaleX(.89)','scaleX(1.08)','scaleX(.89)'],1350)
+   piece(hands,bob);break
+ case 88:
+   face(eyesHappy,grin,5,pink)
+   piece(path('M153 127l-10 79M180 130l16 76M142 122h55v66h-55Z','#fffbeb')+'<path stroke="#f39376" stroke-width="9" d="M155 145l22 10-11 10"/><path stroke="#89c5b2" d="M175 175l10-14"/>')
+   piece(path('M91 193l64-46')+dot(153,149,5,pink)+dot(114,176,9,'white'),wave,820,'110px 172px');break
+ case 89:
+   face('M71 124l21 9M153 124l-21 9','M101 149q12 6 22-2',6)
+   piece(path('M77 171h70v9H77ZM112 175l-10 18M112 175l14 17',cocoa))
+   piece(path('M132 185L182 153Q200 152 196 167L142 199','white')+path('M181 143l8-12M196 145l11-5'),['rotate(24deg)','rotate(-8deg)','rotate(-8deg)','rotate(24deg)'],1040,'137px 185px');break
+ case 90:
+   face(calm,smile,5)
+   piece(path('M89 184C58 159 92 147 102 158Q112 165 126 151Q151 137 150 158L189 175L184 183L147 169Q136 193 118 175Q106 201 89 184Z','#cf805f')+path('M90 166l97 13'))
+   piece(path('M86 198L158 132')+dot(101,184,9,'white'),['translate(-9px,9px)','translate(10px,-10px)','translate(-9px,9px)'],920);break
+ case 91:
+   face(plain)
+   piece(path('M31 160H193V215H31Z','#ffe2bf')+path('M31 160H193'))
+   piece(dot(73,160,10,cream)+dot(151,160,10,cream),bob)
+   piece(mark(167,91,'?'),wave,890,'174px 84px');break
+ case 92:
+   face(eyesHappy,grin,5,pink)
+   for(const x of [81,143]){
+    piece(at(x,174,path('M-23-8H23L16 28H-16Z','#de8e6d')+path('M-22 0l11 20 11-20 11 20 11-20')+'<ellipse rx="24" ry="8" cy="-8" fill="#ffe1b7"/>'))
+    piece(dot(x,157,10,'white'),['none','translateY(-17px)','none'],410,x+'px 157px',x===81?0:205)
+   }break
+ case 93:
+   face(plain)
+   piece(path('M112 164Q94 149 71 153V189L112 204L153 189V153Q130 149 112 164V204','#eba78a')+hands,bob,1900)
+   piece(path('M113 166l27-9v29l-27 12Z','#fff0cc'),['scaleX(1)','scaleX(-1)','scaleX(1)'],2300,'112px 170px');break
+ case 94:
+   face('M75 129l13 5M149 129l-13 5',smile,6)
+   piece(path('M63 97Q112 117 161 97C156 127 137 142 112 122C87 142 68 127 63 97Z','#fc9377')+path('M85 113l15 6M139 113l-15 6'))
+   piece(path('M81 160L48 202L82 195M144 160L176 202L144 195','#ee826b')+hands,bob,680);break
+ case 95:
+   face(plain)
+   piece(path('M153 135l25 43')+dot(138,116,24,'#ddf4fa')+dot(138,116,11,cocoa)+dot(174,173,9,'white'),wave,1500,'174px 173px');break
+ case 96:
+   face(wink,smile,6)
+   piece(path('M83 88V71C55 69 74 46 88 55C90 30 119 36 122 50C145 30 161 64 141 72V88Z','white'))
+   piece(path('M71 171H150L141 200H80ZM55 178H71','#c6af98'))
+   piece(path('M118 177L162 138')+dot(160,140,9,cream),wave,620,'118px 177px');break
+ case 97:
+   face('M75 124l15-5M149 124l-15-5M82 130v6M142 130v6',smile,6)
+   piece(path('M78 183Q94 143 112 151Q130 143 146 183M112 151V174','white')+path('M52 132l4-7m4 8 4-7M162 132l4-7m4 8 4-7'),bob);break
+ case 98:
+   face(eyesHappy,grin,5,pink)
+   for(const x of [53,171])piece(at(x,164,path('M0-20Q19-32 19-16Q38-10 23 2Q31 23 12 19Q5 35-7 21Q-25 29-21 9Q-37 1-21-10Q-22-30 0-20Z',cream)+path('M-10-7l5 10M13-9l-4 13')),['translateY(9px)','translateY(-14px)','translateY(9px)'],490,x+'px 160px',x===53?0:245);break
+ case 99:
+   face(plain)
+   piece(path('M83 61H141V85H83ZM64 55L112 37L160 55L112 73Z','#9f7064')+path('M150 59v24')+dot(150,83,4,cream))
+   piece(dot(94,118,13,'none')+dot(130,118,13,'none')+path('M107 117h10M61 110l20 5M143 115l20-5'))
+   piece(path('M111 163l14-10 31 39-14 9Z','#ffedce')+dot(132,177,6,pink),wave);break
+ case 100:
+   face('M70 121l22 10M154 121l-22 10',smile,6)
+   piece(path('M38 126Q112 145 186 126Q167 186 112 167Q48 182 38 126Z','#916059')+path('M74 172L146 199M150 172L83 199','#714743'))
+   piece(path('M162 94q25-38 38-19l-28 20q45-13 35 13Z','#ba7367'),wave,570,'166px 96px');break
+
+ case 1:
+   face(eyesHappy,grin,5.5,'#ffb0bd')
+   piece(tongue,bob,420,'112px 158px')
+   piece('<g fill="none" stroke="#ffa8b8" stroke-width="6" stroke-linecap="round"><path d="M64 100l-8-18M80 94l-3-19"/></g>',['rotate(-7deg)','rotate(7deg)','rotate(-7deg)'],380,'68px 96px');break
+ case 2:
+   face(eyesRound,'M101 151q6-6 11 0t11 0',5)
+   piece('<circle cx="96" cy="116" r="2.6" fill="white" stroke="none"/><circle cx="123" cy="116" r="2.6" fill="white" stroke="none"/>')
+   piece('<ellipse cx="101" cy="128" rx="7" ry="3.6" fill="#a6dcff" stroke="none"/><ellipse cx="128" cy="128" rx="7" ry="3.6" fill="#a6dcff" stroke="none"/>',['translateY(0px)','translateY(2px)','translateY(0px)'],1500)
+   piece('<ellipse cx="101" cy="133" rx="2.6" ry="4.4" fill="#8fd2ff" stroke="none"/><ellipse cx="128" cy="133" rx="2.6" ry="4.4" fill="#8fd2ff" stroke="none"/>',['translateY(-8px)','translateY(16px)'],900,'112px 150px');break
+ case 3:
+   face(eyesHappy,grin,5.5,'#ffb0bd')
+   piece(tongue,bob,420,'112px 158px')
+   piece('<path fill="#ffd85e" stroke="#c9942f" stroke-width="2" d="'+star+'" transform="translate(163 98)"/>',['rotate(0deg) scale(.8)','rotate(18deg) scale(1.15)','rotate(0deg) scale(.8)'],900,'163px 98px');break
+ case 4:
+   face('M77 136q10 8 20 0M127 136q10 8 20 0','M104 149q8 6 16 0',5)
+   piece('<g fill="none" stroke="#7fa8d8" stroke-width="4" stroke-linecap="round"><path d="M160 114h13l-13 14h13"/></g>',['translate(0px,6px)','translate(8px,-10px)'],1500,'166px 114px')
+   piece('<g fill="none" stroke="#7fa8d8" stroke-width="3" stroke-linecap="round"><path d="M178 94h9l-9 10h9"/></g>',['translate(0px,5px)','translate(6px,-8px)'],1400,'182px 94px',200);break
+ case 5:
+   face(eyesRound,'M106 150a6 7 0 1 0 12 0a6 7 0 1 0 -12 0',5,'#ffb0bd')
+   piece('<g fill="#ff9fb3" stroke="none" font-weight="700"><text x="58" y="106" font-size="30">?!</text></g>',['scale(.8)','scale(1.12)','scale(.8)'],450,'70px 96px');break
+ case 6:
+   face(eyesHappy,'M104 147q8 6 16 0',5)
+   piece(path('M112 190C69 166 98 142 112 160C127 141 156 166 112 190Z','#ff9fb6'),['scale(.95)','scale(1.05)','scale(.95)'],900,'112px 164px')
+   piece('<g fill="#ffb7c6" stroke="none"><path d="M74 102q-8-12 2-8q3-11 9-1q8-3 1 9l-6 5Z"/><path d="M150 90q-7-10 2-7q2-9 8-1q7-2 1 8l-6 4Z"/></g>',bob,1100,'136px 94px',160);break
+ case 7:
+   face('M78 127l19 8M146 127l-19 8','M104 151l6-5 6 5',4)
+   piece('<g fill="none" stroke="#ff7f8c" stroke-width="4.4" stroke-linecap="round"><path d="M158 96q7 0 10 7M166 92q-3 8-9 4M166 90q4 3 4 8"/></g>',['scale(.9)','scale(1.15)','scale(.9)'],520,'165px 97px')
+   piece('<g fill="none" stroke="#b79884" stroke-width="3.4" stroke-linecap="round"><circle cx="56" cy="108" r="10"/><path d="M50 103q-5-6-1-7M62 103q5-6 1-7"/></g>',['translateY(0px)','translateY(-5px)'],1100,'56px 108px');break
+ case 8:
+   face(eyesHappy,grin,5.5,'#ffb0bd')
+   piece(tongue,bob,420,'112px 158px')
+   piece('<path fill="#ffd85e" stroke="#c9942f" stroke-width="2" d="'+star+'" transform="translate(56 100)"/>',['rotate(0deg) scale(.7)','rotate(20deg) scale(1.2)','rotate(0deg) scale(.7)'],760,'56px 100px')
+   piece('<path fill="#ffd85e" stroke="#c9942f" stroke-width="2" d="'+star+'" transform="translate(170 104)"/>',['rotate(0deg) scale(.7)','rotate(-20deg) scale(1.2)','rotate(0deg) scale(.7)'],760,'170px 104px',180);break
+ case 9:
+   face(eyesRound,grin,5,'#ffb0bd')
+   piece('<g fill="#ffe37a" stroke="#c9942f" stroke-width="2"><path d="'+star+'" transform="translate(101 120) scale(.62)"/><path d="'+star+'" transform="translate(128 120) scale(.62)"/></g>',['scale(.88)','scale(1.08)','scale(.88)'],700,'112px 133px')
+   piece(tongue,bob,420,'112px 158px')
+   piece('<g fill="none" stroke="#f5c04e" stroke-width="4" stroke-linecap="round"><path d="M58 90l6 12M50 102l12-2M170 90l-6 12M178 102l-12-2"/></g>',['rotate(-5deg)','rotate(5deg)','rotate(-5deg)'],600,'112px 96px');break
+ case 10:
+   face('M76 134q10 9 20 0M128 134q10 9 20 0',grin,5,'#ffb0bd')
+   piece('<g fill="#9fd8ff" opacity=".85" stroke="none"><path d="M96 139h12q2 30-4 44h-14q8-16 6-44Z"/><path d="M123 139h12q-2 28 6 44h-14q-6-14-4-44Z"/></g>',['scaleY(.92)','scaleY(1.08)','scaleY(.92)'],620,'112px 139px')
+   piece('<ellipse cx="112" cy="203" rx="42" ry="7" fill="#a9ddff" opacity=".8" stroke="none"/>',['scaleX(.9)','scaleX(1.05)','scaleX(.9)'],1100,'112px 203px');break
+ case 11:
+   face('M86 132h20M130 132h20','M104 150h16',5)
+   piece('<g fill="#915c57" stroke="none"><circle cx="154" cy="112" r="3.2"/><circle cx="166" cy="112" r="3.2"/><circle cx="178" cy="112" r="3.2"/></g>',['translateX(0px)','translateX(6px)'],900,'166px 112px');break
+ case 12:
+   face('M86 130q10-14 20 0M128 130q10-14 20 0','M106 148q6 5 12 0',4.5)
+   piece('<path d="M154 70H205V210H154Z" fill="#ffe2bf" stroke="#915c57" stroke-width="4.4"/><ellipse cx="150" cy="152" rx="10" ry="13" fill="#fffdf8" stroke="#915c57" stroke-width="4"/>',['translateX(8px)','translateX(-27px)','translateX(8px)'],1600);break
+ }
+ layer.animate([{opacity:0},{opacity:1,offset:.08},{opacity:1,offset:.91},{opacity:0}],3400)
+}
 function payScene(i){
  const layer=el('payProps')
  if(!isSalary())return
  if(el('lip').getAttribute('d')===grin)el('lip').setAttribute('fill','#ff6277')
- const scene=({12:43,17:42,37:44,38:44,16:45,14:46,31:47,15:48,34:49,20:50,25:51,33:52})[i]||i
+ const scene=i
  const left='M69 157Q64 181 93 169Q98 155 81 161'
  const right='M155 157Q160 181 131 169Q126 155 143 161'
  const heart='M112 194C57 162 96 138 112 158C130 137 168 160 112 194Z'
@@ -473,7 +982,7 @@ function payScene(i){
  const wave=['rotate(-6deg)','rotate(6deg)','rotate(-6deg)']
  const bars='M83 124v17M141 124v17'
  if(el('look').getAttribute('d')===dots)el('look').setAttribute('d',bars)
- if(scene<41)return
+ if(scene<41 || (scene>=53 && scene<=64) || scene>76)return
  classes.add('prop')
  if([43,45].includes(scene))classes.add('hat')
  switch(scene){
@@ -530,6 +1039,76 @@ function payScene(i){
    face('M73 131q10 7 20 0M131 131q10 7 20 0')
    piece(path('M35 199Q31 150 112 151Q193 150 189 199Z','#ffc1ce')+path('M41 185Q100 170 182 185','none')+arms,['none','scaleY(1.1)','none'],1750)
    piece(path('M178 76h15l-15 14h15M193 54h19l-19 16h19','none'),bob);break
+ case 65: { // phone
+   face('M73 129l18 4M133 133l18-4')
+   piece(path('M62 139L90 129Q94 128 96 134L108 174L78 184Z','#43485a')+
+     path('M71 144l18-6 9 27-18 6Z','#abdafa')+path('M66 155Q69 191 96 178Q105 164 84 166')+path(right),wave,1250)
+   piece(path('M65 139l-9-7M64 149l-12-2','none'),bob,620);break
+ }
+ case 66: { // bear
+   face(up)
+   const fur='#edb67f'
+   piece(path('M89 188Q86 162 112 163Q137 162 135 188Q146 206 123 198H102Q80 206 89 188Z',fur)+
+     path('M91 151C71 138 97 128 100 144Q112 140 124 144C128 128 151 138 134 151Q147 177 112 177Q77 177 91 151Z',fur)+
+     path('M102 157v2M122 157v2M110 164h4','none')+arms,wave,1460)
+   piece(group(42,78,path('M0 10C-32-14-4-20 0-8C10-23 26-8 0 10Z',pink)),bob);break
+ }
+ case 67:
+   face(bars,grin)
+   piece(path('M72 160Q38 183 42 116Q49 103 57 118L63 143')+path('M38 124V83','none')+
+     path('M9 47H72V89H9Z','#fff1c9')+path('M20 68h19M29 59v18M47 62l9-5v21','none'),wave,990,'65px 152px')
+   piece(path(right));break
+ case 68:
+   face(bars,pout)
+   piece(path('M21 160H203V210H21Z','#e9ae71')+path('M21 160L9 176H50L57 160M203 160L215 176H176L169 160','#ffdcad')+
+     '<text x="112" y="197" font-size="23" font-weight="700" text-anchor="middle" fill="#513127" stroke="none">求放过</text>')
+   piece(path('M61 160a14 11 0 1 0 28 0a14 11 0 1 0-28 0M135 160a14 11 0 1 0 28 0a14 11 0 1 0-28 0'),bob,900)
+   break
+ case 69:
+   face(up,grin)
+   piece(path('M82 194L88 151H136L142 194Z','#79b66e')+path('M89 158H135','none')+
+     '<g fill="white" stroke="none"><circle cx="112" cy="180" r="8"/><circle cx="101" cy="172" r="3"/><circle cx="112" cy="168" r="3"/><circle cx="123" cy="172" r="3"/></g>'+arms,bob,660)
+   piece(sparkle,wave,1400);break
+ case 70:
+   classes.add('hat');face(bars,pout)
+   piece(path('M133 51Q101 28 73 54Q101 82 133 61L153 72V39Z','#86c7f5')+
+     path('M88 53v1M102 44q9 10 0 20','none'),wave,990,'112px 58px')
+   piece(path('M181 59c0-19 29-11 13 4l-4 7m0 10v1','none'),bob)
+   piece(arms);break
+ case 71:
+   face(up,grin)
+   piece(path('M72 158Q34 161 59 104Q73 92 73 110L69 131'),['none','rotate(8deg)','none'],880,'69px 152px')
+   piece(path(right));piece(sparkle,bob);break
+ case 72:
+   face(bars,grin)
+   piece(group(-18,3,path('M142 195L100 145M123 168l16-13','#81bb70')+
+     path('M94 132C66 115 66 149 83 148C66 165 98 177 99 155C110 177 135 148 112 144C135 129 103 108 102 132C100 113 79 115 94 132Z',pink)+
+     '<circle cx="98" cy="142" r="9" fill="#ffdc4e"/>')+arms,wave,1300)
+   break
+ case 73:
+   classes.add('hat');face(bars,grin)
+   piece(path('M47 109C42 10 182 10 177 109','none')+
+     path('M43 95Q25 116 43 136H56V95ZM181 95Q199 116 181 136H168V95Z',blue))
+   piece(path('M75 166Q77 148 96 155H128Q147 148 149 166L157 189Q151 205 133 182H91Q73 205 67 189Z','#716d85')+
+     path('M84 167h14M91 160v14','none')+'<circle cx="130" cy="169" r="4" fill="#ff938a"/><circle cx="140" cy="162" r="4" fill="#8ee5f4"/>'+arms,wave,440)
+   break
+ case 74:
+   face(up,grin)
+   piece(path('M74 157Q39 137 39 104Q50 95 58 111L75 132M150 157Q185 137 185 104Q174 95 166 111L149 132'),bob)
+   piece('<circle cx="35" cy="65" r="15" fill="#ffd652"/>'+path('M35 39v-7M35 90v6M10 65H5M59 65h7M17 47l-5-5M53 47l5-5','none'),bob,1250)
+   piece(path('M30 205Q31 152 112 157Q193 152 194 205Z','#ffdc8a')+path('M36 184Q112 167 188 184','none'))
+   break
+ case 75:
+   classes.add('hat');face('M74 133q9 8 18 0M132 133q9 8 18 0')
+   piece(path('M56 85Q112 3 165 74L181 96Q121 61 56 85Z','#829edc')+path('M59 78Q116 53 166 78L162 91Q112 72 60 91Z')+'<circle cx="179" cy="93" r="12" fill="white"/>')
+   piece(path('M40 47Q19 75 53 72Q12 95 16 56Q24 43 40 47Z',gold),bob,1900)
+   piece(path('M28 204Q33 148 112 150Q191 148 196 204Z','#8fa9e8')+group(112,178,path(star,gold))+arms,['none','scaleY(1.09)','none'],1850);break
+ case 76:
+   face(up,grin)
+   piece(path('M69 155Q47 132 55 66Q60 54 68 66L72 132M155 155Q177 132 169 66Q164 54 156 66L152 132')+
+     path('M69 65Q59 44 84 46Q85 18 112 24Q139 18 140 46Q165 44 155 65Q112 82 69 65Z',gold)+
+     path('M96 48v2M128 48v2M106 55l6 6 6-6Z','#ff9162'),['translateY(8px)','translateY(-9px)','translateY(8px)'],1120)
+   piece(sparkle,bob);break
  case 52:
    face(up,grin)
    piece(path('M63 153Q71 184 108 143Q112 132 98 136L83 147'),wave,390)
@@ -548,17 +1127,63 @@ function expression(i){
  el('extra').setAttribute('fill',color)
  act('mood',3400)
  payScene(i)
+ milkScene(i)
+ pupScene(i)
+ classes.toggle('lookOn',!!el('look').getAttribute('d'))
  if(i>=21&&i<=40){
    const [a,b]=gestures[i-21],body=el('bounce')
    body.getAnimations().forEach(anim=>anim.cancel())
    body.animate(['none',a,b,a,'none'].map(transform=>({transform,easing:'ease-in-out'})),traits[Math.floor((i-21)%10/2)].speed)
  }
 }
+// Rows follow the Swift personality order. Pick only from the current skin.
+const reactions={
+ touch:[[4,21,31],[13,23,33],[4,13,12],[5,27,37],[4,21,30]],
+ grip:[[21,32],[20,23,33],[26,36],[27,28,38],[30,40]],
+ protest:[[8,14],[3,6,11,34],[8,9],[6,9,11],[8,29,39]],
+ coin:[[12,31],[10,23],[1,12],[28,37],[16,30]],
+ flower:[[21,32],[13,33],[20,36],[18,27],[23,30]],
+ snack:[[2,4],[1,13],[2,20],[5,28],[1,30]]
+}
+const salaryReactions={
+ touch:[[43,47],[50,52],[52],[44,66],[52]],
+ grip:[[67,76],[50,52],[66],[44,66],[71]],
+ protest:[[46],[49,68],[49],[49],[46]],
+ coin:[[43],[43],[43],[43],[43]],
+ flower:[[72],[72],[72],[72],[72]],
+ snack:[[69],[69],[69],[69],[69]]
+}
+const milkReactions={
+ touch:[[53,60],[55],[55],[58],[61]],
+ grip:[[53],[54,55],[56],[58],[60]],
+ protest:[[59,83],[54,62],[63,79],[62],[59,63,83]],
+ coin:[[60],[61],[60],[61],[60]],
+ flower:[[55,78],[58,97],[55],[58,86],[61,78]],
+ snack:[[53,96],[55,80],[55,80],[58,96],[55,80]]
+}
+const pupReactions={
+ touch:[[101,114],[123],[103],[106],[120]],
+ grip:[[101],[122],[104],[106],[115]],
+ protest:[[116],[117],[116],[117],[116]],
+ coin:[[114],[118],[124],[112],[110]],
+ flower:[[112],[119],[119],[106],[101]],
+ snack:[[113],[102],[121],[113],[102]]
+}
+let previousReaction=-1
+function reaction(event,p){
+ const themed=isSalary()?salaryReactions:isMilk()?milkReactions:isPup()?pupReactions:null
+ const regular=reactions[event][p]
+ const options=themed?[...regular,...themed[event][p],...themed[event][p]]:regular
+ const fresh=options.filter(id=>id!==previousReaction)
+ const pool=fresh.length?fresh:options
+ previousReaction=pool[Math.floor(Math.random()*pool.length)]
+ return previousReaction
+}
 function pet(p,answered=false,count=1){
  const body=el('bounce')
  body.getAnimations().forEach(a=>a.cancel())
  if(count<=3){
-   jig()
+   if(!isPup())jig()
    const joy=[
      ['呼噜噜，继续摸嘛 ♡','再来一次！','开心得想打滚！'],
      ['嘿嘿，好舒服呀～','再摸摸耳朵吧 ♡','我喜欢这样！'],
@@ -567,8 +1192,13 @@ function pet(p,answered=false,count=1){
      ['嗯，舒服～','手法不错嘛！','嘿嘿，再来一下也行。']
    ]
    const face=traits[p].hit[count-1]
-   expression(answered||Math.random()<.4?12:([25,30].includes(face)?4:face))
-   say(answered?'你来啦 ♡':joy[p][count-1],2000)
+   const roll=Math.random()
+   if(isPup()){
+     expression(answered?4:count===2?12:count===3?13:4)
+     pupMotion(p,count,answered)
+   }else expression(answered?reaction('grip',p):roll<.28?12:roll<.52?([25,30].includes(face)?4:face):reaction('touch',p))
+   const reply=isPup()?['汪！再摸摸嘛～','耳朵也喜欢你 ♡','蹭蹭你的手！']:joy[p]
+   say(answered?'你来啦 ♡':reply[count-1],2000)
  }else if(count<=6){
    const annoyed=[
      ['慢一点啦！','别一直戳我呀！','哼，我要生气啦！'],
@@ -577,12 +1207,16 @@ function pet(p,answered=false,count=1){
      ['轻轻摸就好啦','摸得太多啦！','哼，暂时不贴贴了！'],
      ['差不多了吧。','适可而止哦。','够了，不许再戳！']
    ]
-   expression(count===4?8:count===5?traits[p].irritated:14)
-   say(annoyed[p][count-4],1900)
+   if(isPup()){
+     expression(count===4?8:count===5?116:14)
+     pupMotion(p,count)
+   }else expression(count===4?8:count===5?(Math.random()<.3?traits[p].irritated:reaction('protest',p)):14)
+   say(annoyed[p][count-4].replace('猫',isPup()?'小狗':'猫'),1900)
  }else{
    expression(7)
    say(traits[p].timeout,2600)
-   body.animate(['none','rotate(-9deg)','rotate(11deg)','translateY(4px) rotate(-16deg) scale(1.09,.72)','translateY(4px) rotate(-16deg) scale(1.09,.72)','scale(.96,1.06)','none'].map(transform=>({transform,easing:'ease-in-out'})),2600)
+   if(isPup())pupMotion(p,count)
+   else body.animate(['none','rotate(-9deg)','rotate(11deg)','translateY(4px) rotate(-16deg) scale(1.09,.72)','translateY(4px) rotate(-16deg) scale(1.09,.72)','scale(.96,1.06)','none'].map(transform=>({transform,easing:'ease-in-out'})),2600)
  }
 }
 let swing=0,lift=0
@@ -607,6 +1241,7 @@ function trail(vx,vy){
 function knockFace(smash,dir){
  const b=el('bounce')
  b.getAnimations().forEach(a=>a.cancel())
+ if(isPup()){expression(14);pupMotion(0,6);return}
  b.animate((smash?['none','rotate('+(-dir*10)+'deg) scale(1.05,.91)','rotate('+(dir*6)+'deg)','none']:['none','rotate('+(dir*6)+'deg)','none']).map(transform=>({transform,easing:'ease-in-out'})),smash?1275:2110)
  blink=Date.now()+140
 }
@@ -623,20 +1258,30 @@ function companion(text,spar,dir){
  }
 }
 function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
+ const lifted=drag&&(isSalary()||isMilk()||isPup())
+ const torso=isPup()?'pupBody':isMilk()?'milkBody':'dangling'
  trail(vx,vy)
  classes.toggle('payRun',isSalary()&&!mode&&!peek&&!drag&&!nap&&Math.hypot(vx,vy)>1)
  if((drag||nap||classes.contains('mini'))&&['ask','mood'].includes(mode))act('idle',1)
  if(drag&&!classes.contains('pull')){
    el('bounce').getAnimations().forEach(a=>a.cancel())
    swing=lift=0
-   el('dangling').style.transform='none'
-   if(isSalary())act('idle',1)
+   el(torso).style.transform='none'
+   if(lifted)act('idle',1)
  }
  classes.toggle('pull',drag)
  swing=.65*swing+.35*Math.tanh(dx/18)
  lift=.65*lift+.35*Math.tanh(dy/18)
  classes.toggle('nap',nap)
  let now=Date.now()
+ if(giftReply && now>=giftReply.at){
+   const reply=giftReply,remaining=until-now
+   giftReply=null
+   if(remaining>250&&!drag&&!nap&&!peek&&!classes.contains('mini')){
+     expression(reaction(reply.kind,reply.p))
+     until=now+remaining
+   }
+ }
  if(mode==='flat')melt(now)
  if(mode==='tease'){
    const u=Math.tanh((x-112)/75),v=Math.tanh((y-143)/65)
@@ -645,16 +1290,16 @@ function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  }else if(el('pose').style.transform)el('pose').style.transform=''
  if(now>until&&mode){if(mode==='mood')clearPay();classes.remove(mode);mode='';el('bounce').getAnimations().forEach(a=>a.cancel())}
  if(now>next){blink=now+150;next=now+2200+Math.random()*5100}
- classes.toggle('peek',peek);classes.toggle('shut',now<blink||['happy','love','sleep','flat','rub','yawn','bouquet','treat'].includes(mode))
+ classes.toggle('peek',peek);classes.toggle('shut',(nap&&isPup())||now<blink||['happy','love','sleep','flat','rub','yawn','bouquet','treat'].includes(mode))
 
  document.body.style.setProperty('--hide',(peek?0:hide)+'px')
  classes.toggle('tucked',peek&&hide>0)
  document.body.style.setProperty('--offset',(hide===111?8:4)+'px')
  el('face').style.clipPath=peek&&hide?'inset(0 0 '+hide+'px 0)':''
  el('gaze').style.transform='translate('+5*Math.tanh((x-112)/90)+'px,'+4*Math.tanh((y-140)/85)+'px)'
- if(drag&&isSalary()){
+ if(lifted){
    el('bounce').style.transform='rotate('+(17*swing)+'deg) scale('+(1-.04*lift)+','+(1+.075*lift)+')'
-   el('dangling').style.transform='rotate('+(9*swing)+'deg) scaleY('+(1+.08*lift)+')'
+   el(torso).style.transform='rotate('+(9*swing)+'deg) scaleY('+(1+.08*lift)+')'
  }else el('bounce').style.transform=drag?'rotate('+(24*swing)+'deg) scale('+(0.91-.06*lift)+','+(1.14+.18*lift+.07*Math.abs(swing))+')':'none'
  let hit=document.elementFromPoint(x,y)
  const earTarget=hide>0 && Math.abs(x-112)<(peek?31:37) && (peek ? y>=134&&y<=174 : y>=198&&y<222)
@@ -719,6 +1364,10 @@ func creditToday(){
 }
 creditToday()
 func timeText(_ n:Int)->String{String(format:"%02d:%02d:%02d",n/3600,n/60%60,n%60)}
+func offCountdown()->String {
+    let left=8*3600-seconds
+    return left>=0 ? timeText(left) : "-"+timeText(-left)
+}
 func display(){
     status.button?.title=(running && blockers.isEmpty ? "☁ ":"Ⅱ ")+String(timeText(seconds).prefix(5))
 }
@@ -743,6 +1392,18 @@ func tick(){
         }
         if seconds%10<delta {save()}
     }
+    if running && blockers.isEmpty {
+        let parts=Calendar.current.dateComponents([.hour,.minute],from:Date())
+        let minute=(parts.hour ?? 0)*60+(parts.minute ?? 0)
+        if minute>=17*60+50 && minute<20*60+45 && 8*3600-seconds<5*3600 && !defaults.bool(forKey:"offWarn."+key) {
+            defaults.set(true,forKey:"offWarn."+key)
+            named("say('要上厕所准备下班了～')")
+        }
+        if minute>=20*60+45 && !defaults.bool(forKey:"offClose."+key) {
+            defaults.set(true,forKey:"offClose."+key)
+            named("say('上厕所、关单，准备下班啦～')")
+        }
+    }
     creditToday()
     if profile.card.isVisible {profile.refresh()}
     display()
@@ -766,10 +1427,65 @@ _ = NotificationCenter.default.addObserver(forName:NSApplication.willTerminateNo
 let panel=cloudPawWindow
 var home=NSPoint.zero, target=NSPoint.zero, peek=false, hide=0, pulling=false
 var previousMouse=NSEvent.mouseLocation
-let signatureFaces=[[31,32,21,22,2,16],[33,34,23,24,13,9],[35,36,25,26,17,20],[37,38,27,28,18,5],[39,40,29,30,8,16]]
-let salaryActions=["敲键盘","喝奶茶","发薪日","抱爱心","下班啦","掀文件","加油呀","挠头问号","慌了","搓搓手","盖被窝","捂嘴笑"]
-let salaryPools=[[43,46,47],[48,49,50,52],[42,51],[44,47,50],[41,45,48]]
-var emotes:[String] {baseEmotes + (salary ? salaryActions:[])}
+// The first six entries are the signature expressions shown first in the menu.
+// Other entries are quiet variations. Distress and dizziness require interaction.
+let signatureFaces=[
+    [31,32,21,22,2,16,4,10,12,15],
+    [33,34,23,24,13,19,1,15,20],
+    [35,36,25,26,17,20,1,13,19],
+    [37,38,27,28,18,5,1,4,13,20],
+    [39,40,29,30,15,16,1,17,24]
+]
+let salaryActions=["敲键盘","喝奶茶","发薪日","抱爱心","下班啦","掀文件","加油呀","挠头问号","慌了","搓搓手","盖被窝","捂嘴笑","摸鱼中","抱小熊","举牌＋1","求放过","干饭啦","头顶小鱼","辛苦啦","收到花花","上号啦","早安","晚安","举高高"]
+let milkActions=["兴奋","泪汪汪","开心","打瞌睡","吓一跳","抱爱心","气呼呼","亮晶晶","闪亮大眼","嚎啕大哭","无语","门后探头","嘘～","点赞","半月眼","馋嘴","歪头问号","捂嘴哈欠","抱臂生气","笑出眼泪","有灵感","捧心","捏陶杯","小画家","飞踢","小提琴","探头看","敲手鼓","读书","小英雄","小侦探","小厨师","拜托啦","啦啦队","毕业啦","小忍者"]
+let salaryPools=[
+    [43,47,67,69,73,76], [48,50,52,68,70], [42,51,65,69],
+    [44,47,50,66,71,76], [41,48,65,67,70,73]
+]
+let milkPools=[
+    [53,55,57,60,61,78,84,89,92,94,98], [54,64,77,81,87,91,97],
+    [55,56,63,79,80,82,93,96], [53,55,58,61,86,88,90,97,98],
+    [56,60,63,64,79,85,93,95,99,100]
+]
+// Keep the original per-skin IDs stable even when the menu is compact.
+let pupActions=["挥爪问好","喝奶茶","甜甜圈漂浮","牵气球","睡帽晚安","抱爱心","捧书阅读","写作业","敲键盘","玩掌机","举哑铃","送礼物","烤蛋糕","派对欢呼","眼镜思考","抱臂生气","委屈擦泪","星星魔杖","花冠冥想","墨镜舞步","抱小鱼","纸箱探头","眨眼补妆","玩毛线球"]
+let pupPools=[
+    [101,103,104,110,111,114,118,120],
+    [104,107,115,119,122,123,124],
+    [102,103,105,107,110,119,121,124],
+    [101,102,106,112,113,118,123],
+    [107,108,109,110,115,119,120,121]]
+var emoteIDs:[Int] {
+    let common=Array(baseEmotes.indices)
+    if salary {return common + Array(41...52) + Array(65...76)}
+    if pup {return common + Array(101...124)}
+    if milk {return common + Array(53...64) + Array(77...100)}
+    return common
+}
+func idleChoices(_ p:Int, pay:Bool, mouse:Bool, dog:Bool, hour:Int, working:Bool)->[Int] {
+    let common=signatureFaces[p]
+    var choices=common + Array(common.prefix(4))
+    if pay {
+        let special=salaryPools[p].filter{working || $0 != 41}
+        choices += special + special
+        if working {choices += [41]} else {choices += [45,65]}
+        if hour>=21 || hour<6 {choices += [75,75]}
+        else if hour<11 {choices += [74,74]}
+    } else if mouse {
+        choices += milkPools[p] + milkPools[p]
+    } else if dog {
+        let special=pupPools[p]
+        choices += special + special
+        if working {choices += [108,109]}
+        if hour>=21 || hour<6 {choices += [105,105]}
+    }
+    return choices
+}
+func idleFace(_ last:Int)->Int {
+    let pool=idleChoices(personality,pay:salary,mouse:milk,dog:pup,hour:Calendar.current.component(.hour,from:Date()),working:running)
+    return pool.filter{$0 != last}.randomElement() ?? pool[0]
+}
+var emotes:[String] {baseEmotes + (salary ? salaryActions: milk ? milkActions:pup ? pupActions:[])}
 let baseEmotes=["伸爪求摸","乖巧","吐舌","冒汗","大笑","亲亲","委屈","晕乎乎","不高兴","鼓脸","惊讶","大哭","星星眼","害羞笑","气鼓鼓","好奇","墨镜","捧杯","情书","纸箱","合爪","眨眼闪亮","哼小曲","脸红低头","偷看","困困点头","鼻涕泡","爱心亲亲","蹭脸","斜眼看","傲娇浅笑","元气欢呼","追蝴蝶","捂脸偷笑","紧张冒汗","睡眼惺忪","呼噜小梦","贴贴爱心","等你抱抱","挑眉审视","扭头装酷"]
 var askingUntil=0.0
 struct IdleClock {
@@ -840,10 +1556,10 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     }
     func key(_ i:Int)->String {keys[i]+"."+fmt.string(from:Date())}
     func refresh(){
-        let current=fmt.string(from:Date())+String(wallet.balance)
+        let current=fmt.string(from:Date())+String(wallet.balance)+String(seconds)
         if !menuMode && stamp==current {return}
         stamp=current
-        view.evaluateJavaScript("update('\(timeText(seconds))','\(timeText(streak))',\(defaults.integer(forKey:key(0))),\(defaults.integer(forKey:key(1))),\(wallet.balance))",completionHandler:nil)
+        view.evaluateJavaScript("update('\(timeText(seconds))','\(timeText(streak))',\(defaults.integer(forKey:key(0))),\(defaults.integer(forKey:key(1))),\(wallet.balance),'\(offCountdown())')",completionHandler:nil)
     }
     func show(menu:Bool=false,secret:Bool=false){
         interacted()
@@ -853,6 +1569,10 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         let face=petHTML.components(separatedBy:"<g id=\"face\">")[1].components(separatedBy:"<g id=\"paws\">")[0]
         var state:[String:Any]=["favorites":signatureFaces[personality],"secret":secret,"bond":wallet.bond,"thresholds":bondThresholds,"stages":bondTypes,"auto":manualMood==nil,"balance":wallet.balance,"prices":giftPrices,"ink":ink,"emotes":emotes,"name":petName,"kind":types[personality],"types":types,"menu":menu,"running":running,"follow":follow,"nap":napping,"mini":mini,"labels":labels,"minutes":keysForReminders(),"today":timeText(seconds),"session":timeText(streak),"counts":[defaults.integer(forKey:key(0)),defaults.integer(forKey:key(1))]]
         state["salary"]=salary
+        state["milk"]=milk
+        state["pup"]=pup
+        state["emoteIDs"]=emoteIDs
+        state["off"]=offCountdown()
         state["aliases"]=community.aliases
         state["id"]=petID;state["scores"]=community.wins;state["handle"]=community.handle
         state["guest"]=visit.guest?.name ?? "";state["online"]=community.online
@@ -874,7 +1594,7 @@ button:hover{background:#fff0f5;color:#9f375d}button:active{background:#ffdfec}
 button:disabled{opacity:.5;cursor:default}
 .close,.plus{width:28px;height:28px;justify-content:center;margin-left:auto;color:#a34a69;font-size:18px;border-radius:50%}
 .stats{background:#f8f6fc;border-radius:13px;padding:6px 0;margin-bottom:4px;text-align:center}
-.stats div{width:50%;font-size:11px;color:#766880}.stats div+div{border-left:1px solid #e6deef}
+.stats div{flex:1;font-size:11px;color:#766880}.stats div+div{border-left:1px solid #e6deef}
 strong{display:block;color:#473b54;font:600 13px ui-monospace,monospace;margin-top:3px}
 hr{border:0;border-top:1px solid #f1e9ee;margin:3px 6px}
 i{width:18px;color:#c55c83;font:17px system-ui;text-align:center}
@@ -909,9 +1629,18 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 .ink .shop span{color:inherit}
 .ink .shop button:enabled:hover{background:#111;color:white}
 .tile{padding:8px}
-.styles{display:flex;gap:8px;margin-top:15px}
+.closet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0;max-height:308px;overflow:auto;padding:1px 3px 2px 1px}
+.closet button{height:72px;position:relative;flex-direction:column;justify-content:center;padding:0;gap:0;font-size:11px;border:1px solid #f0dfe4;background:#fff8fa}
+.closet svg{width:49px;height:51px}
+.closet button[aria-pressed=true]{box-shadow:inset 0 0 0 1.6px currentColor;background:#ffe7f0;color:#a44165}
+.closet button[aria-pressed=true]:after{content:"✓";position:absolute;top:2px;right:5px;font-weight:700}
+.milk .closet button{background:#fff7ef;border-color:#eed6be;color:#79483e}
+.salary .closet button{background:#fff6df;border-color:#ecd8b4;color:#395789}
+.ink .closet button{background:white;color:#111;border-color:#333}
+.closet button:hover{border-color:currentColor}
+.styles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .styles button{height:138px;flex-direction:column;justify-content:center;border:1px solid #bbb;background:white;color:#222}
-.styles button{min-width:0;flex:1;padding:2px;height:99px;font-size:11px}.styles svg{width:60px;filter:none}
+.styles button{min-width:0;flex:1;padding:2px;height:99px;font-size:11px}.styles svg{width:60px;max-width:100%;filter:none}
 .styles button.ink .pen{display:inline}
 .styles button.ink .jelly{display:none}
 .styles button.soft .pen{display:none}
@@ -923,6 +1652,44 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 #mine{font:11px monospace}
 #notice{min-height:18px}
 .faces{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.faces button{height:32px;background:#fff3f7;justify-content:center;padding:0}.faces button:hover{background:#ffdae8}#page button{height:34px}#page{padding-top:4px}
+ .pup body{background:#f6fbff;border-color:#c1daf5;color:#405e87}
+.pup header,.pup .meter div{background:linear-gradient(115deg,#cde6ff,#eef7ff 60%,#ffeebd)}
+.pup :is(button,input,strong,small,h4,em,i,.stats div,.shop span,.shop button,.tile+.tile button){color:#41658d;border-color:#bad6f2}
+.pup :is(.tile,.tile+.tile,.stats,.faces button,.shop button,.plus,.close,.meter,.styles button){background:#e0f0ff}
+.pup :is(.wallet,button:hover,.styles button.chosen,.faces button:hover){background:#fff2c7;color:#4c6890}
+.pup .save{background:#527cad;color:white}
+.styles button.pupPick svg{filter:none}
+.milk body{background:#fffaf3;border-color:#eddcc8;color:#5f4233}
+.milk header{background:linear-gradient(115deg,#ffe7cd,#fff6e9 60%,#ffeedb)}
+.milk small{color:#96765f}
+.milk button{background:#fffdf8}
+.milk button:hover{background:#ffeedd;color:#9a5730}.milk button:active{background:#ffe2c9}
+.milk .close,.milk .plus{color:#a4603a}
+.milk .stats{background:#fbf2e6}.milk .stats div{color:#8c6c58}.milk .stats div+div{border-left-color:#eedcc8}
+.milk strong{color:#6a4530}
+.milk hr{border-top-color:#f0e2d2}
+.milk i{color:#ba7a51}.milk em{color:#9c7c66}
+.milk input{border-color:#ead6c1}.milk input:focus{outline-color:#f3c69b}
+.milk .save{background:#f7cfa4;color:#6b3d1f}
+.milk h4{color:#96755e}
+.milk .tile{background:#fff3e3}.milk .tile+.tile{background:#fff0df}.milk .tile+.tile button{color:#a05d2f}
+.milk .meter div{background:#e2a273}
+.milk .wallet{background:#fff1d9;color:#7a4a20}
+.milk .shop span{color:#a8622c}
+.milk .styles button{border-color:#e2c9ab;background:#fffdf8;color:#6b4530}
+.milk .styles button.milkPick.chosen{background:#ffe7cc;color:#6b3c1e}
+.milk .faces button{background:#fff3e2}.milk .faces button:hover{background:#ffe0c4}
+.milk .score{border-bottom-color:#e8d6c3}
+.milk header{background:linear-gradient(115deg,#ffe3c3,#fff2de 60%,#ffe4df);border:1px solid #efd5bb}
+.milk button,.milk input,.milk .shop button{color:#70453e}
+.milk .shop button,.milk .plus,.milk .close{background:#ffe2d3}
+.milk .save{background:#915c57;color:#fffaf0}
+.milk .meter{background:#f4ddcc}
+.milk .meter div{background:linear-gradient(90deg,#d89067,#e89391)}
+.milk .tile,.milk .wallet,.milk .stats{border:1px solid #eed7c5}
+.milk .faces button:hover,.milk .shop button:enabled:hover{background:#f9cfa8;color:#653932}
+.styles button.milkPick svg{filter:none}
+.styles button:not(.milkPick) #gaze{translate:0 0}
 </style>
 <header><svg viewBox="24 38 176 174"><g>\#(face)</svg><div><b id="name"></b><small id="kind"></small></div><button class="close" aria-label="关闭" onclick="send(-1)">×</button></header>
 <main></main>
@@ -930,44 +1697,49 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 const s=\#(json), $=id=>document.getElementById(id),main=document.querySelector('main')
 const send=(id,value='')=>webkit.messageHandlers.cat.postMessage({id,value})
 $('name').textContent=s.name
-$('kind').textContent=s.secret?'小猫心情':s.menu?'陪伴菜单':'猫咪资料卡'
-function update(a,b,c,d,money=s.balance){
+$('kind').textContent=s.secret?(s.pup?'大耳狗心情':s.milk?'奶茶鼠心情':'小猫心情'):s.menu?'陪伴菜单':s.pup?'大耳狗资料卡':s.milk?'奶茶鼠资料卡':'猫咪资料卡'
+function update(a,b,c,d,money=s.balance,off=s.off){
  if($('balance')&&money!==undefined){
    $('balance').textContent=money
    if(money>s.balance)$('receipt').textContent='＋'+(money-s.balance)+' 枚已到账'
    s.balance=money
    document.querySelectorAll('.shop button').forEach((btn,i)=>btn.disabled=money<s.prices[i]||s.nap)
  }
- s.today=a;s.session=b;s.counts=[c,d]
+ s.today=a;s.session=b;s.counts=[c,d];if(off!==undefined)s.off=off
  if($('today')){$('today').textContent=a;$('session').textContent=b}
+ if($('offIn'))$('offIn').textContent=s.off||''
+
  if($('c0'))[c,d].forEach((n,i)=>$('c'+i).textContent=n+' 次')
 }
 function row(icon,title,id,hint='',disabled=false){
  return '<button '+(disabled?'disabled':'')+' onclick="selectItem('+id+')"><i>'+icon+'</i>'+title+'<em>'+hint+'</em></button>'
 }
-let section=0,boardKind=0
+let section=0
 function notice(text){if($('notice'))$('notice').textContent=text}
 function socialUpdate(scores,online,names){
  s.scores=scores;s.online=online;s.protectedNames=names
- if(section===-10)ranking(boardKind)
+ if(section===-10)ranking()
  if(section===-11&&online&&$('notice')?.textContent==='正在连接中转…')notice('已连接 · 对方需要在线')
  if(section===-13&&$('local'))$('local').textContent=names.join('、');if(section===-13)notice('已添加 '+names.length+' 个名字 · '+(online?'已连接':'等待同步'))
 }
-function ranking(index){
- boardKind=index
- const rows=Object.entries({...{[s.handle]:[0,0]},...s.scores}).sort((a,b)=>b[1][index]-a[1][index]||a[0].localeCompare(b[0]))
- main.innerHTML=row('‹','五子棋胜局榜',-6,'返回')+'<div class="row"><button onclick="ranking(0)">'+(!index?'✓ ':'')+'单机</button><button onclick="ranking(1)">'+(index?'✓ ':'')+'联网</button></div><small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+(s.scores[s.handle]||[0,0])[index]+' · 前 100 名'+'</small><div id="list"></div>'
+function ranking(){
+ const won=p=>p[1]||0,lost=p=>Math.min(0,p[3]||0),net=p=>won(p)+lost(p),mine=s.scores[s.handle]||[]
+ const rows=Object.entries({...{[s.handle]:[0,0,0,0]},...s.scores}).sort((a,b)=>net(b[1])-net(a[1])||won(b[1])-won(a[1])||a[0].localeCompare(b[0]))
+ main.innerHTML=row('‹','五子棋联网榜',-6,'返回')+'<small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+won(mine)+' · 我的负局 '+lost(mine)+' · 前 100 名'+'</small><div id="list"></div>'
  const list=$('list')
  rows.slice(0,100).forEach(([id,points],i)=>{
    const entry=document.createElement('div')
    entry.className='score'
-   entry.textContent=(i+1)+'　'+(id===s.handle?'我 · ':'')+(s.aliases[id]||id.slice(0,8))+'　　 '+points[index]+' 胜'
+   entry.textContent=(i+1)+'　'+(id===s.handle?'我 · ':'')+(s.aliases[id]||id.slice(0,8))+'　　 '+won(points)+' 胜 '+lost(points)+' 负'
    list.appendChild(entry)
  })
 }
+function markOutfit(){
+ document.querySelectorAll('.closet button').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===s.wear)))
+}
 function socialPage(id){
  section=id
- if(id===-10){ranking(0);return}
+ if(id===-10){ranking();return}
  if(id===-11){
  main.innerHTML=row('‹','找好友',-6,'返回')+'<h4>我的宠物 ID</h4><div class="row"><input readonly id="mine"><button class="save" onclick="send(202)">复制</button></div><small>仅分享给可信好友。持有 ID 的人可在你在线时邀请分身，看到昵称、形象与装扮。</small>'+row('◎','允许好友邀请',203,s.enabled?'已开启':'已关闭')+'<hr><h4>邀请好友的宠物</h4><div class="row"><input id="friend" maxlength="20" placeholder="粘贴好友 ID"><button class="save" id="invite">邀请</button></div><small id="notice"></small>'
  $('mine').value=s.id
@@ -980,11 +1752,28 @@ function socialPage(id){
  return
  }
  if(id===-12){
- main.innerHTML=row('‹','装扮',-6,'点击换装')+s.items.map((t,i)=>row(['○','⋈','♕','✿','◁','♧'][i],t,210+i,i===s.wear?'✓':'')).join('')+'<small>选择后立即佩戴，再次邀请时同步造型。</small>'
+ main.innerHTML=row('‹','装扮',-6,(s.items.length-1)+' 件 · 点击试戴')+'<div class="closet"></div><small>再次邀请时，好友也能看到新造型。</small>'
+ const grid=main.querySelector('.closet')
+ const avatar=document.querySelector('header svg')
+ s.items.forEach((title,i)=>{
+   const button=document.createElement('button'),icon=avatar.cloneNode(true)
+   icon.setAttribute('viewBox','12 18 200 200')
+   icon.setAttribute('aria-hidden','true')
+   const gear=icon.querySelector('#gear')
+   Array.from(gear.children).forEach((item,j)=>{
+     if(i===j+1)item.style.display='inline'
+     else item.remove()
+   })
+   button.append(icon,title)
+   button.onclick=()=>send(210+i)
+   grid.append(button)
+ })
+ markOutfit()
+ grid.children[s.wear]?.scrollIntoView({block:'nearest'})
  return
  }
  if(id===-13&&s.secret){
- main.innerHTML=row('‹','沙包反击名单',-6,'返回')+'<small>内置 Ivan、蔡永鑫。添加的名字会以摘要形式同步给其他新版客户端。请勿使用敏感信息。</small><form class="row"><input id="shield" placeholder="输入名字" maxlength="8"><button class="save">添加</button></form><small id="notice"></small><h4>本机添加</h4><div id="local"></div>'
+ main.innerHTML=row('‹','沙包反击名单',-6,'返回')+'<small>请勿使用敏感信息。</small><form class="row"><input id="shield" placeholder="输入名字" maxlength="8"><button class="save">添加</button></form><small id="notice"></small><h4>本机添加</h4><div id="local"></div>'
  $('local').textContent=s.protectedNames.join('、')||'还没有添加名字'
  document.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('shield').value.trim();if(n){send(201,n);$('shield').value=''}}
  }
@@ -998,18 +1787,26 @@ function render(){
    main.innerHTML='<div class="tile"><div class="row">♡ 亲密度 <strong>'+s.bond+'</strong><em>'+s.kind+'型</em></div><div class="meter"><div style="width:'+Math.min(100,s.bond*100/s.thresholds[3])+'%"></div></div><small>'+hint+'</small></div>'+
    '<h4>成长模式</h4>'+row('♡','自动成长',15,s.auto?'✓':'')+
    '<hr><h4>手动选择 · 暂停自动切换</h4>'+s.types.map((t,j)=>row('◇',t+'型',10+j,!s.auto&&s.kind===t?'✓':'')).join('')+
-   '<hr><small>逗猫 +1　猫条 +5　鲜花 +10</small><hr>'+row('✧','沙包反击名单',-13,'管理  ›')
+   '<hr><small>'+(s.pup?'逗狗':s.milk?'逗鼠':'逗猫')+' +1　猫条 +5　鲜花 +10</small><hr>'+row('✧','沙包反击名单',-13,'管理  ›')
    return
  }
  if(!s.menu){
  main.innerHTML='<form class="row"><input id="edit" aria-label="猫咪名字"><button class="save">保存</button></form><h4>今日记录</h4><div class="row">'+['上厕所 +5','喝水 +2'].map((t,i)=>'<div class="tile"><div class="row">'+t+'<button aria-label="'+t+'加一次" class="plus" onclick="send('+(90+i)+')">+</button></div><b id="c'+i+'"></b></div>').join('')+'</div>'
  main.insertAdjacentHTML('beforeend','<section class="wallet"><div class="row">金币账户 <strong id="balance"></strong><small>每工作 1 分钟 +1</small></div><div class="shop">'+['取币逗猫','送鲜花','喂猫条'].map((label,i)=>'<button onclick="send('+(93+i)+')">'+label+'<span>◉ '+s.prices[i]+'</span></button>').join('')+'</div><div id="receipt">'+(s.nap?'猫咪睡着了，醒来再玩吧':'金币可跨天积攒')+'</div></section>')
+ if(s.pup){
+   $('edit').setAttribute('aria-label','大耳狗名字')
+   document.querySelector('.shop button').firstChild.textContent='取币逗狗'
+ }
+ if(s.milk){
+   $('edit').setAttribute('aria-label','奶茶鼠名字')
+   document.querySelector('.shop button').firstChild.textContent='取币逗鼠'
+ }
  $('edit').value=s.name
  document.querySelector('form').onsubmit=e=>{e.preventDefault();send(92,$('edit').value)}
  }else{
- main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>连续工作<strong id="session"></strong></div></div>'+
+ main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>连续工作<strong id="session"></strong></div><div>距下班<strong id="offIn"></strong></div></div>'+
  row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
- '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
+ '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':s.pup?'大耳狗':s.milk?'奶茶鼠':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
  '<hr>'+s.labels.map((t,i)=>row(['✧','♧','◉'][i],t+'提醒',-3-i,s.minutes[i]+' 分钟  ›')).join('')+
  '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
@@ -1019,13 +1816,13 @@ function selectItem(id){
  if(id<=-10)return socialPage(id)
  if(id===-9){
    const avatar=document.querySelector('header svg').outerHTML
-   main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫','薪资猫'].map((name,i)=>{
-     const chosen=(s.salary?2:Number(s.ink))===i
-     return '<button class="'+(['soft','ink','payPick'][i])+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
+   main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫','薪资猫','奶茶鼠','大耳狗'].map((name,i)=>{
+     const chosen=(s.pup?4:s.milk?3:s.salary?2:Number(s.ink))===i
+     return '<button class="'+(['soft','ink','payPick','milkPick','pupPick'][i])+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
    }).join('')+'</div><small>形象和卡片配色会一起切换</small>'
    return
  }
- if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button><button onclick="selectItem(5)">摊成一团</button>'+[...new Set([...(s.salary?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+(100+i)+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
+ if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
  if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+row('☆','工作受气包',21,'沙包 / 布偶')+row('💥','让人暴躁的工单',24,'联网')+'</section>';return}
  if(id===-6)return render()
  if(id>=0)return send(id)
@@ -1063,10 +1860,10 @@ render()
         case 204: community.find(value);return
         case 205,206: visit.spar=id==206;visit.next=0;card.close();return
         case 207: visit.leave();card.close();return
-        case 210...215:
+        case 210..<(210+accessories.count):
             outfit=id-210;defaults.set(outfit,forKey:"accessory")
             let apply="document.documentElement.dataset.wear='\(outfit)'"
-            js(apply);view.evaluateJavaScript(apply+";s.wear=\(outfit);socialPage(-12)",completionHandler:nil);return
+            js(apply);view.evaluateJavaScript(apply+";s.wear=\(outfit);markOutfit()",completionHandler:nil);return
         default:break
         }
         if (93...95).contains(id){
@@ -1178,7 +1975,7 @@ let recallReady=registerRecall()
 print("CloudPaw recall hotkey:",recallReady)
 fflush(stdout)
 func performEmote(_ id:Int){
-    guard !napping,emotes.indices.contains(id) else{return}
+    guard !napping,emoteIDs.contains(id) else{return}
     if mini {toggleMini()}
     let now=Date.timeIntervalSinceReferenceDate
     emoteUntil=now+(id==0 ? 6.1:3.5)
@@ -1212,18 +2009,19 @@ func behave(){
         js("peekGesture(\(personality))")
         if personality != 1 {nextAction=now+3.5;return}
     }
-    if !peek && personality==1 && now-touched>=5 && now>=nextGesture {
-        nextGesture=now+Double.random(in:14...22)
-        js("peekGesture(1)")
-    }
-    if !peek && now>=nextAction && now>=nextGesture && (personality != 1 || now-touched<5) {
+    let shyAway=personality==1 && now-touched>=5
+    if !peek && now>=nextGesture && now>=nextAction {
+        if shyAway && hypot(mouse.x-panel.frame.midX,mouse.y-panel.frame.minY-20)<135 {
+            nextGesture=now+Double.random(in:14...22)
+            js("peekGesture(1)")
+            return
+        }
         nextGesture=now+[10,24,21,12,32][personality]+Double.random(in:0...6)
-        let pool=signatureFaces[personality] + (salary ? salaryPools[personality]+[running ? 41:45]:[])
-        let options=pool.filter{$0 != previousGesture}
-        let id=options.randomElement() ?? pool[0]
+        let id=idleFace(previousGesture)
         previousGesture=id
         hide=0
         nextAction=now+3.5
+        emoteUntil=nextAction
         js("expression(\(id))")
         return
     }
@@ -1258,7 +2056,7 @@ func behave(){
             if !peek {target=bounded(NSPoint(x:CGFloat.random(in:f.minX...max(f.minX,f.maxX-224)),y:CGFloat.random(in:f.minY...max(f.minY,f.maxY-222))))}
         } else if r<0.9 {act("tilt")} else {named("say('陪我玩一会儿吧～')")}
     case 2:
-        if r<0.55 {act("sleep",14000)} else if r<0.78 && !peek {loafUntil=now+10;act("flat",10000)} else {act(r<0.9 ? "rub":"yawn")}
+        if r<0.55 {act("sleep",14000)} else if r<0.78 && !peek && !milk {loafUntil=now+10;act("flat",10000)} else {act(r<0.9 ? "rub":"yawn")}
     case 3:
         if r<0.75 || now-touched>45 {approach()} else {act("rub")}
     case 4:
@@ -1385,7 +2183,7 @@ final class PawRoom {
                     let route=String(decoding:body[2..<(n+2)],as:UTF8.self)
                     guard route.hasPrefix(prefix) else{continue}
                     let path=String(route.dropFirst(prefix.count))
-                    if type==49 && !path.hasPrefix("rank/") && !path.hasPrefix("shield/"){continue}
+                    if type==49 && !path.hasPrefix("rank/") && !path.hasPrefix("loss/") && !path.hasPrefix("shield/"){continue}
                     sharedFeed(path,String(decoding:body.dropFirst(n+2),as:UTF8.self));continue
                 }
                 guard type==48 else{continue}
@@ -1446,12 +2244,16 @@ func shieldHash(_ value:String)->String {
 struct Visitor:Codable {
     let name:String
     let salary:Bool?
+    let pup:Bool?
+    let milk:Bool?
     let ink:Bool
     let wear:Int
+    let newWear:Int?
+    var appearance:Int {newWear ?? wear}
     let mood:Int
     let nonce:String
 }
-let accessories=["不佩戴","蝴蝶结","小皇冠","小雏菊","小鱼发夹","小绿芽"]
+
 
 let petID:String={
     if let existing=defaults.string(forKey:"cloudID"){return existing}
@@ -1470,7 +2272,7 @@ func openVisitor(_ text:String,_ code:String)->Visitor? {
     guard let bytes=Data(base64Encoded:text),let box=try? AES.GCM.SealedBox(combined:bytes),
           let data=try? AES.GCM.open(box,using:key),
           let pet=try? JSONDecoder().decode(Visitor.self,from:data),pet.name.count<=12,
-          (0...5).contains(pet.wear),(0...4).contains(pet.mood) else{return nil}
+          accessories.indices.contains(pet.appearance),(0...4).contains(pet.mood) else{return nil}
     return pet
 }
 final class Community {
@@ -1479,11 +2281,16 @@ final class Community {
     var localNames=defaults.stringArray(forKey:"counterLocal") ?? []
     var wins=defaults.dictionary(forKey:"fiveStandings") as? [String:[Int]] ?? [:]
     let handle=String(digest("score."+petID).prefix(12)).uppercased()
+    static func tally(_ score:[Int])->[Int] {
+        [score.count>0 ? score[0]:0,score.count>1 ? score[1]:0,score.count>2 ? score[2]:0,score.count>3 ? score[3]:0]
+    }
+    func ownScore()->[Int] {Community.tally(wins[handle] ?? [])}
     var enabled = !defaults.bool(forKey:"hideFromFriends")
     var aliases=defaults.dictionary(forKey:"friendAliases") as? [String:String] ?? [:]
     var pendingID="",nonce=""
     var online:Bool {bus?.subscribed==true && bus?.stopped==false}
     var previousReply=Date.distantPast
+    var syncTimer:Timer?
     func start(){
         let client=PawRoom(code:"social-transport"){[weak self] _ in
             DispatchQueue.main.asyncAfter(deadline:.now()+12){self?.start()}
@@ -1498,11 +2305,22 @@ final class Community {
         bus.packet(keep ? 49:48,[0,UInt8(bytes.count)]+bytes+Array(value.utf8))
     }
     func sendScore(){
-        guard let w=wins[handle] else{return}
+        guard let stored=wins[handle] else{return}
+        let w=Community.tally(stored)
         post("rank/"+handle,"\(w[0]),\(w[1])",keep:true)
+        post("loss/"+handle,"\(w[2]),\(w[3])",keep:true)
     }
-    func award(_ index:Int){
-        var score=wins[handle] ?? [0,0];score[index]+=1
+    func scheduleSync(){
+        syncTimer?.invalidate()
+        syncTimer=Timer.scheduledTimer(withTimeInterval:90,repeats:true){[weak self] _ in
+            guard let self,self.online else{return}
+            self.sendScore()
+        }
+    }
+    func award(_ index:Int,loss:Bool=false){
+        var score=ownScore()
+        let slot=loss ? index+2:index
+        score[slot]+=loss ? -1:1
         wins[handle]=score
         defaults.set(wins,forKey:"fiveStandings")
         sendScore();refresh()
@@ -1523,7 +2341,7 @@ final class Community {
     }
     func receive(_ path:String,_ value:String){
         if path=="ready" {
-            sendScore()
+            sendScore();scheduleSync()
             for name in localNames.prefix(100){post("shield/"+shieldHash(name),"1",keep:true)}
             refresh();return
         }
@@ -1538,12 +2356,20 @@ final class Community {
             let parts=value.components(separatedBy:",")
             guard id.count==12,id != handle,parts.count==2,let a=Int(parts[0]),let b=Int(parts[1]),
                   (0...999999).contains(a),(0...999999).contains(b),wins.count<5000 || wins[id] != nil else{return}
-            let old=wins[id] ?? [0,0],new=[max(a,old[0]),max(b,old[1])]
+            var old=Community.tally(wins[id] ?? []),new=old
+            new[0]=max(a,old[0]);new[1]=max(b,old[1])
+            if old != new {wins[id]=new;defaults.set(wins,forKey:"fiveStandings");refresh()}
+        case "loss":
+            let parts=value.components(separatedBy:",")
+            guard id.count==12,id != handle,parts.count==2,let a=Int(parts[0]),let b=Int(parts[1]),
+                  (-999999...0).contains(a),(-999999...0).contains(b),wins.count<5000 || wins[id] != nil else{return}
+            var old=Community.tally(wins[id] ?? []),new=old
+            new[2]=min(a,old[2]);new[3]=min(b,old[3])
             if old != new {wins[id]=new;defaults.set(wins,forKey:"fiveStandings");refresh()}
         case "ask":
             guard enabled,id==digest("find."+petID),UUID(uuidString:value) != nil,Date().timeIntervalSince(previousReply)>0.6 else{return}
             previousReply=Date()
-            let pet=Visitor(name:petName,salary:salary,ink:ink,wear:outfit,mood:personality,nonce:value)
+            let pet=Visitor(name:petName,salary:salary,pup:pup,milk:milk,ink:ink,wear:outfit<=5 ? outfit:0,newWear:outfit>5 ? outfit:nil,mood:personality,nonce:value)
             if let data=sealVisitor(pet,petID){post("reply/"+id,data)}
         case "reply":
             guard !pendingID.isEmpty,id==digest("find."+pendingID),let pet=openVisitor(value,pendingID),pet.nonce==nonce else{return}
@@ -1593,7 +2419,7 @@ final class Visit {
         if mini {toggleMini()}
         hide=0;peek=false
         target=bounded(cloudPawWindow.frame.origin)
-        let html=themed(petHTML,style:pet.ink,pay:pet.salary ?? false,wear:pet.wear)
+        let html=themed(petHTML,style:pet.ink,pay:pet.salary ?? false,milkMouse:pet.milk ?? false,puppy:pet.pup ?? false,wear:pet.appearance)
         page.loadHTMLString(html,baseURL:nil)
         place()
     }
@@ -1675,6 +2501,11 @@ footer{margin-top:12px}footer button{flex:1;font-weight:600;padding:10px 4px;box
 aside{margin-top:12px;display:flex;justify-content:space-between;font-size:12px;color:#826777}
 .ink body{background:white;color:black;filter:grayscale(1)}.ink section,.ink button,.ink input{background-color:white;border-color:#222}
 .ink button.on,.ink button:hover{background:#222;color:white}.ink svg [fill]:not([fill="none"]):not(.dark){fill:white}
+.milk body{background:#fff8ef;color:#5f4132}
+.milk button,.milk input{border-color:#e8d2b8;background:#fffdf8}
+.milk button:hover,.milk button.on{background:#ffe4c9;border-color:#e0aa7c;color:#8b4a26}
+.milk section{background:radial-gradient(#e8d2bb 1px,transparent 1px) 0 0/14px 14px,#fff0dc;border-color:#ecd2b4}
+.milk header h1{color:#7a4a2c}
 </style>
 <header><h1>工作受气包</h1><button id="reset">重新开始</button></header>
 <nav><input id="title" aria-label="受气包名字" maxlength="8" placeholder="给它取个名字" value="临时加班"><button class="on" id="bagBtn">沙包</button><button id="toyBtn">人形布偶</button></nav>
@@ -1839,8 +2670,8 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     func windowWillClose(_ notification:Notification){room?.stop();room=nil}
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
         guard let text=message.body as? String else{return}
-        if text=="soloWin" {community.award(0);return}
         if text=="netWin" {if room?.ready==true {community.award(1)};return}
+        if text=="netLose" {if room?.ready==true {community.award(1,loss:true)};return}
         if text=="leave" {room?.stop();room=nil;return}
         if text.hasPrefix("join:"){
             let code=String(text.dropFirst(5))
@@ -1886,6 +2717,13 @@ footer span{margin-right:auto;color:#876c7a}
 .ink #board .win:after{outline:2px dashed #222}
 .ink #board button:not(.b):not(.w):hover:after{background:#3333}
 .ink header b:before{content:'ฅ•ω•ฅ  ';font-size:13px}
+.milk body{background:#fff9f0;color:#5f4233}
+.milk button,.milk input{border-color:#e8d0b4;background:#fffdf8;color:#5f4233}
+.milk button:hover,.milk .on{background:#ffe6cf;border-color:#e2a97e;color:#8a4b2c}
+.milk #msg,.milk footer span{color:#a0643c}
+.milk #board{background:#fbe3c2;box-shadow:inset 0 0 0 1px #e8c79c,0 5px 14px #96604c12}
+.milk #board .last:before{background:#e8894c}
+.milk #board .win:after{outline-color:#d97a3c}
 </style>
 <header><b>五子棋</b><button id="solo" class="on">单机</button><button id="net">联网</button></header>
 <form hidden><input placeholder="房间码 · 建议 10–12 位随机字母数字" maxlength="12" autocomplete="off" aria-label="房间码"><button id="join">配对</button></form>
@@ -1938,7 +2776,7 @@ function put(i,p){
  if(!Number.isInteger(i)||i<0||i>=225||board[i]||over()||p!==turn())return false
  board[i]=p;moves.push(i)
  win=lines(i,p).find(a=>a.stones.length>=5)?.stones||[]
- if(win.length&&p===me)send(lan?'netWin':'soloWin')
+ if(lan&&win.length)send(p===me?'netWin':'netLose')
  draw();return true
 }
 function draw(){
@@ -2074,11 +2912,17 @@ article{padding:14px}article div{flex:1;min-width:0;overflow-wrap:anywhere}
 b{font-size:15px}small{display:block;color:#806e7a;margin:5px 0;line-height:1.55}
 p{white-space:pre-wrap;line-height:1.6;margin:7px 0}.vote{min-width:61px;background:#fff1e7;font-size:15px}
 .vote:active{transform:scale(1.18)}.link{padding:3px 0;border:none;color:#855386;display:block;overflow-wrap:anywhere;-webkit-user-select:text;cursor:text}
-#status{color:#aa3157;padding:0 17px 10px;overflow-wrap:anywhere}#status:empty,[hidden]{display:none!important}
+#status{color:#aa3157;padding:0 17px 10px;overflow-wrap:anywhere}#status:empty,[hidden]{display:none!important}#warn{color:#aa3157;padding:0 17px 10px;font-size:12px;font-weight:600}
 .ink body{background:white;color:black;filter:grayscale(1)}.ink button,.ink article,.ink form,.ink input,.ink textarea{border:1.5px solid black}
+.milk body{background:#fff9f0;color:#5f4133}
+.milk button,.milk article,.milk form,.milk input,.milk textarea{border-color:#ead4bb;background:#fffdf8}
+.milk button:hover,.milk .primary{background:#ffe3c7;color:#8a4a24}
+.milk .vote{background:#fff0df}
+.milk .link{color:#a8623a}
 </style>
 <header><h2>让人暴躁的工单</h2><button id="new" class="primary" hidden>＋ 添加</button></header>
 <nav><span>公开试用 · 近 15 天 · 按爆炸票数排序</span><button id="refresh">刷新</button></nav>
+<div id="warn">请勿使用敏感信息。</div>
 <div id="status" role="status"></div>
 <main>
 <form hidden id="editor">
@@ -2182,7 +3026,7 @@ final class GlassEffect {
         let impact=NSPoint(x:panel.frame.midX+CGFloat(dir)*31,y:target.y+66)
         overlay.setFrameOrigin(NSPoint(x:impact.x-420,y:impact.y-340))
         overlay.orderFrontRegardless()
-        page.evaluateJavaScript("playGlass(\(smash),\(dir),\(ink))",completionHandler:nil)
+        page.evaluateJavaScript("playGlass(\(smash),\(dir),\(ink),\(milk),\(salary),\(pup))",completionHandler:nil)
         js("act('idle',1);knockFace(\(smash),\(dir))")
         let work=DispatchWorkItem{[weak self] in self?.overlay.orderOut(nil)}
         cleanup=work
@@ -2226,20 +3070,20 @@ function fracture(){
  })
  return lines
 }
-function paw(x,y,size,angle,ink){
+function paw(x,y,size,angle,ink,milk,salary,pup){
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size)
- ctx.lineWidth=2;ctx.strokeStyle='#28202a';ctx.fillStyle='white'
+ ctx.lineWidth=2;ctx.strokeStyle=pup?'#779fd3':salary?'#523629':milk?'#915c57':'#28202a';ctx.fillStyle='white'
  ctx.beginPath();ctx.moveTo(-13,21);ctx.bezierCurveTo(-14,11,-24,5,-18,-5)
  ctx.quadraticCurveTo(-15,-12,-10,-9);ctx.bezierCurveTo(-12,-23,-2,-23,0,-15)
  ctx.bezierCurveTo(5,-24,14,-19,11,-10);ctx.bezierCurveTo(22,-14,23,4,15,10)
  ctx.quadraticCurveTo(14,24,8,24);ctx.quadraticCurveTo(-6,27,-13,21);ctx.fill();ctx.stroke()
- ctx.fillStyle=ink?'#333':'#ff90a9'
+ ctx.fillStyle=pup?'#cbe9ff':salary?'#ff9390':milk?'#ffc0cd':ink?'#333':'#ff90a9'
  for(const [x,y,r] of [[-13,-2,3],[-5,-11,3.4],[6,-11,3.4],[14,-2,3],[0,6,7]]){
    ctx.beginPath();ctx.ellipse(x,y,r,r*.94,0,0,tau);ctx.fill()
  }
  ctx.restore()
 }
-function playGlass(smash,dir,ink){
+function playGlass(smash,dir,ink,milk,salary,pup){
  stopGlass()
  const start=performance.now(),hits=smash?[850]:[500,1030,1560],lines=smash?fracture():[]
  const chips=Array.from({length:25},()=>[rand(-215,215),rand(-300,25),rand(2,8)])
@@ -2262,7 +3106,7 @@ function playGlass(smash,dir,ink){
      if(age<950)for(const [vx,vy,r] of chips){
        const u=age/1000
        ctx.save();ctx.translate(vx*u,vy*u+580*u*u);ctx.rotate(vx*u*.065)
-       ctx.globalAlpha=1-u;ctx.fillStyle=ink?'white':'#dff8ff';ctx.strokeStyle='#65727e'
+       ctx.globalAlpha=1-u;ctx.fillStyle=milk?'#fff3df':ink?'white':'#dff8ff';ctx.strokeStyle='#65727e'
        ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(-r,r*1.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
      }
    }
@@ -2270,14 +3114,14 @@ function playGlass(smash,dir,ink){
      const u=(t-hit)/570
      if(u<0||u>1)continue
      ctx.globalAlpha=1-u
-     ctx.strokeStyle=ink?'white':'#ffadc8';ctx.lineWidth=2.4
+     ctx.strokeStyle=milk?'#f0b57e':ink?'white':'#ffadc8';ctx.lineWidth=2.4
      ctx.shadowColor='#49394e';ctx.shadowBlur=3
      ctx.beginPath();ctx.arc(0,0,13+u*53,0,tau);ctx.stroke()
    }
    ctx.restore()
    const phase=smash?clamp(1-Math.abs(t-850)/260):Math.max(0,...hits.map(h=>1-Math.abs(t-h)/230))
    const f=clamp(t/300)*clamp((hits[hits.length-1]+500-t)/330)
-   if(f>0)paw(-dir*10*(1-phase),12+22*(1-f)-phase*12,f*(.65+phase*(smash?.79:.38)),dir*(.35-.24*phase),ink)
+   if(f>0)paw(-dir*10*(1-phase),12+22*(1-f)-phase*12,f*(.65+phase*(smash?.79:.38)),dir*(.35-.24*phase),ink,milk,salary,pup)
    if(t<(smash?4400:2350))raf=requestAnimationFrame(draw)
    else stopGlass()
  }
@@ -2314,8 +3158,8 @@ final class Actions:NSObject, NSMenuDelegate {
                 item.target=self
             }
         }
-        group("表情与动作",[("轻敲屏幕",22),("敲碎屏幕",23),("摊成一团",5)]+emotes.indices.map{(emotes[$0],100+$0)})
-        group("形象",[(ink || salary ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72)])
+        group("表情与动作",[("轻敲屏幕",22),("敲碎屏幕",23)]+(milk ? [] : [("摊成一团",5)])+emotes.indices.map{(emotes[$0],(emoteIDs[$0]>100 ? 400:100)+emoteIDs[$0])})
+        group("形象",[(ink || salary || milk || pup ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72),(milk ? "✓ 奶茶鼠":"奶茶鼠",73),(pup ? "✓ 大耳狗":"大耳狗",74)])
         group("小游戏",[("五子棋",20),("工作受气包",21),("让人暴躁的工单",24)])
 
         for i in keys.indices {
@@ -2342,26 +3186,35 @@ final class Actions:NSObject, NSMenuDelegate {
             if salary && !napping && !mini {performEmote(running ? 41:45)}
         case 2: follow.toggle();defaults.set(follow,forKey:"follow");target=home
         case 5:
-            guard !napping else{return}
+            guard !milk && !napping else{return}
             if mini {toggleMini()}
             peek=false;hide=0;target=bounded(cloudPawWindow.frame.origin)
             loafUntil=Date.timeIntervalSinceReferenceDate+8
             nextAction=loafUntil
             js("act('flat',8000)")
         case 4: beginNap()
-        case 100...152: performEmote(id-100)
-        case 70,71,72:
+        case 100...200: performEmote(id-100)
+        case 501...524: performEmote(id-400)
+        case 70...74:
+            pup=id==74
+            defaults.set(pup,forKey:"cloudPup")
+            milk=id==73
+            if milk {loafUntil=0}
+            defaults.set(milk,forKey:"milkMouse")
             salary=id==72
             defaults.set(salary,forKey:"salaryCat")
             ink=id==71
             defaults.set(ink,forKey:"inkCat")
-            let apply="document.documentElement.classList.toggle('ink',\(ink));document.documentElement.classList.toggle('salary',\(salary))"
-            js(apply+";if(mode==='mood')act('idle',1)")
+            let apply="document.documentElement.classList.toggle('ink',\(ink));document.documentElement.classList.toggle('salary',\(salary));document.documentElement.classList.toggle('milk',\(milk));document.documentElement.classList.toggle('pup',\(pup))"
+            js(apply+";if(mode==='mood'||(isMilk()&&mode==='flat'))act('idle',1)")
             if salary && !napping && !mini {performEmote(43)}
+            if pup && !napping && !mini {performEmote(101)}
+            if milk && !napping && !mini {performEmote(53)}
             profile.view.evaluateJavaScript(apply,completionHandler:nil)
             fiveWindow.page.evaluateJavaScript(apply,completionHandler:nil)
             breakWindow.page.evaluateJavaScript(apply,completionHandler:nil)
             tickets.page.evaluateJavaScript(apply,completionHandler:nil)
+            break
         case 22,23: glass.play(id==23)
         case 24: tickets.show()
         case 21: breakWindow.show()
@@ -2441,7 +3294,11 @@ final class Touch:NSView {
             js("holdPaw(\(personality))")
             return
         }
-        if emoteUntil>Date.timeIntervalSinceReferenceDate {emoteUntil=0;js("act('idle',1)")}
+        let now=Date.timeIntervalSinceReferenceDate
+        if emoteUntil>now || loafUntil>now {
+            emoteUntil=0;loafUntil=0
+            js("act('idle',1)")
+        }
         dragging = true
     }
     override func mouseDragged(with event:NSEvent){
@@ -2455,7 +3312,7 @@ final class Touch:NSView {
             follow = false
             defaults.set(false,forKey:"follow")
             // The tuft at SVG (112, 52) maps to (112, 107) in the flipped panel.
-            let origin=salary ? NSPoint(x:p.x-112,y:p.y-107) : NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y)
+            let origin=pup ? NSPoint(x:p.x-112,y:p.y-94) : (salary || milk) ? NSPoint(x:p.x-112,y:p.y-107) : NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y)
             home=bounded(origin);target=home
             cloudPawWindow.setFrameOrigin(home);peek=false;hide=0;pulling=true
         }
@@ -2485,14 +3342,16 @@ final class Touch:NSView {
         let count=series.tap(event.timestamp)
         hide=0;peek=false
         emoteUntil=touched+3.5
+        // Glass only reacts to deliberate repeated taps. A seventh tap cancels it.
+        if count==6 && (personality==0 || personality==4) {
+            glass.play(true)
+        } else if count==5 && (personality==0 || personality==3) {
+            glass.play(false)
+        }
         named("pet(\(personality),\(answered),\(count))")
-        // Delay only the double-click action so a third tap can cancel it.
-        if count==2 && event.clickCount==2 {
-            pending=Timer.scheduledTimer(withTimeInterval:NSEvent.doubleClickInterval,repeats:false){[weak self] _ in
-                guard let self,!napping,!mini else{return}
-                self.series=TapSeries()
-                profile.show()
-            }
+        // A single left click opens the profile card; repeated taps keep counting.
+        if count==1 && !profile.card.isVisible {
+            profile.show()
         }
     }
     override func rightMouseDown(with event:NSEvent){
