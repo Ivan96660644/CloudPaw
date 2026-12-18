@@ -1,3 +1,8 @@
+## 2026-12-18 发布 v1.3.3
+- 版本号升至 `1.3.3`，包含奶蛙（第六种形象与 24 个专属动作）、薪资猫日常待机动作、访客金币好感卡与右键菜单（痛扁/踢走）、告状、排行榜双 tab、菜单栏形象图标与「离下班」倒计时；README、AGENTS.md、CLAUDE.md 已同步为六种形象与 v1.3.3 基线。
+- 已验证：`swiftc -typecheck`、内嵌脚本语法 6/6、`node tests/traits.mjs`（jelly 41 / ink 41 / salary 77 / milk 77 / pup 65 / frog 65）、DOM 模拟、`/tmp/cp-five-now.js`、`/tmp/cp-rank-tabs.js`、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.3 与标识 `local.cloudpaw.pet`。`dist/CloudPaw-macOS.zip` SHA-256 `eabefb91022f770f7e04649bbc01c8752334dfa13c45278015d517dad867ffd9`。
+- 待人工验收：奶蛙各动作实机观感、六种菜单栏图标与倒计时、访客信息卡位置与点击/右键命中、痛扁后主人端告状气泡、踢走访客、排行榜两个 tab 切换与刷新、应用内从 1.3.2 一键更新到 1.3.3。
+
 ## 2026-12-18 右键资料卡加入检查更新
 右键资料卡的菜单行新增「检查更新」（事件 208），点击后卡片的默认分支调用 `actions.choose(208)` → `checkRelease(manual:true)`；此前入口只在顶部菜单栏菜单里。备份 `main.swift.before-card-update-*`。Swift typecheck、内嵌脚本语法 6/6、DOM 模拟通过；dev.sh 已重建重启（16:39）。开发版不是 `.app` 且版本已是 1.3.1，只会显示「已是最新版本」或打开网页；测试一键更新需运行版本号为 1.3.0 的 `~/Applications/CloudPawTest.app`。
 ## 2026-12-18 发布 v1.3.1
@@ -13,6 +18,13 @@
 - 版本号升至 `1.3.0`，包含奶茶鼠、大耳狗、20 件配饰装扮、性格动作分配、联网负局排行榜、单击资料卡、下班倒计时与 17:50/20:45 提醒；同步更新 README、AGENTS.md、CLAUDE.md 中的形象与榜单描述。
 - 已验证：`swiftc -typecheck`、内嵌脚本语法（6/6）、DOM 模拟、`node tests/traits.mjs`（jelly 41 / ink 41 / salary 65 / milk 77 / pup 65）、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.0 与标识 `local.cloudpaw.pet`。`dist/CloudPaw-macOS.zip` SHA-256 `9d5005dd2d56b1d6fa8ef130b7327ba282d15fcd96cc131e0e037c3e48cefd12`。
 - 待人工验收：五形象各动作实机观感、双端联网排行榜、双击/单击/睡眠唤醒、下班提醒实际时间触发。
+
+## 2026-12-18 访客金币好感卡、右键菜单、告状、排行榜 tab 与菜单栏图标倒计时
+- 访客互动：`Visitor` 新增可选 `balance`/`bond`（`ask` 回复时带上 `wallet.balance`/`wallet.bond`，`openVisitor` 校验 0～99,999,999）；新增 `GuestInfo` 小卡片，左键单击访客宠物显示对方昵称、金币和好感值（旧客户端显示「未同步」），6 秒自动收起并跟随访客移动。`VisitTouch` 支持左键时间和右键；`TapSeries` 第 1 次点击看信息，1.5 秒内继续点击才痛扁；右键弹出菜单「查看金币与好感值 / 痛扁一顿 / 踢走，让 TA 回家」。
+- 告状：新增 `Complaint` 与 `sealComplaint`/`openComplaint`（AES-GCM，密钥由 `complain.` + 好友宠物 ID 派生），`Community.complain(to:count:)` 向 `complain/<digest(find.+id)>` 发非保留消息（1.2 秒节流）；主人端只接受 `id == digest(find.+petID)` 的密文，记下对方别名并让本地宠物气泡说「主人！X 刚才狂扁了我 N 下，快替我出气！」。
+- 排行榜：「排行榜」页改为两个同级 tab（五子棋联网榜 / 狂扁小朋友），`ranking(tab)` 复用同一页头，`socialPage(-10/-14)` 路由到对应 tab，`socialUpdate` 刷新当前 tab；移除原 `whackRanking` 中间页。
+- 菜单栏：`display()` 改为显示当前形象小图标（`petStatusIcon` 按果冻/线条/薪资/奶茶/大耳狗/奶蛙六种绘制 18×18 图标）加「离下班 MM:HH」（`offShort()`，超时带负号）；切换形象后立即刷新图标，暂停时前缀「Ⅱ」。
+- 已通过：`swiftc -typecheck`、内嵌脚本语法 6/6、`node tests/traits.mjs`（含奶蛙 53）、`/tmp/paw-sim2.js`、`/tmp/cp-five-now.js`、新增 `/tmp/cp-rank-tabs.js`（两 tab 渲染与 -10/-14 路由）、`git diff --check`。dev.sh 已重建重启。待实机验收：菜单栏六种图标观感、访客信息卡位置与点击/右键命中、告状气泡真实双端出现、排行榜 tab 切换。
 
 ## 2026-12-18 发布 v1.3.2
 - 版本号升至 `1.3.2`，包含右键资料卡「检查更新」入口、五子棋落子颜色提示与 Excel 棋盘、访客痛扁与「狂扁小朋友」榜；README、AGENTS.md、CLAUDE.md 已同步。
@@ -114,3 +126,13 @@ WebKit 检查时发现摊平的旧猫轮廓叠层，已将旧轮廓限定在其�
 资料卡主页面新增「距下班」倒计时，按 8:00:00 减今日工时（`seconds`）计算，到 8 小时显示 00:00:00，超出后显示负值如 `-00:12:00`；资料卡打开时每秒刷新，暂停计时后倒计时同步停住。`tick()` 新增两条每天一次的提醒（仅计时进行中且无锁屏/休眠 blockers 时）：17:50–20:45 之间若倒计时小于 5 小时（今日工时超过 3 小时）说「要上厕所准备下班了～」；20:45 起说「上厕所、关单，准备下班啦～」。已用 UserDefaults 键 `offWarn.日期`、`offClose.日期` 记录当天是否已提醒。`stats` 由两格改为三格等宽。备份 main.swift.before-offwork-1797579562。Swift typecheck、内嵌脚本语法、DOM 模拟通过；dev.sh 已重建重启；实机时间触发与卡片显示待人工确认。
 
 奶茶鼠已取消手动和待机摊平，保留睡眠和其他形象的摊平动作。
+
+## 奶蛙
+新增奶黄色圆肚奶蛙和黄绿主题，12 个专属动作分配至五种性格、工作待机和互动。接入菜单、好友快照、悬垂拖动、休息和探头。已检查 Swift 类型、动作覆盖和 WebKit 动作预览，跨设备好友显示待实机验证。
+已核对资料卡与六形象菜单，校正托腮和抱头时的手部位置及侧躺边界。
+
+## 奶蛙待机更新
+站姿增高约 9%，保留原有坐姿、马步和圆肚比例。新增 12 个搞笑动作，专属动作共 24 个，按五种性格分配并缩短奶蛙待机间隔。17 点后增加举牌下班的概率。
+
+## 薪资猫日常待机
+新增 12 组动作和表情，现有 36 个专属动作。按性格分配，午间更常偷啃面包和犯困，17 点后更常盯钟，计时中更常盖章和搬文件。已检查六种形象的待机覆盖和 WebKit 关键帧。

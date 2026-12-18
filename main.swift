@@ -5,7 +5,7 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.3.2"
+let releaseVersion = "1.3.3"
 let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
 let updateZip = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest/download/CloudPaw-macOS.zip")!
 var checkingRelease=false, installingRelease=false
@@ -162,7 +162,39 @@ var ink=defaults.bool(forKey:"inkCat")
 var salary=defaults.bool(forKey:"salaryCat")
 var milk=defaults.bool(forKey:"milkMouse") && !salary && !ink
 var pup=defaults.bool(forKey:"cloudPup") && !milk && !salary && !ink
+var frog=defaults.bool(forKey:"milkFrog") && !pup && !milk && !salary && !ink
 let inkCSS=#"""
+.frogArt,#frogProps,.frogSquat,.frogSit,.frogLids,.frog .jelly,.frog #gaze :is(#mouth,#closed),.styles button.frogPick :is(.jelly,.pen,.milkArt,.payArt,.pupArt,#mouth),.styles button:not(.frogPick) .frogArt{display:none}
+.frog .frogArt,.styles button.frogPick .frogArt,.frog .mood #frogProps,.frog :is(.nap,.pull,.flat) #pose,.frog .shut .frogLids,.frog .wide .frogSquat,.frog .seated .frogSit{display:inline}
+.frog :is(.nap,.pull) #puff,.frog .shut .frogIris,.frog .mood .frogLip,.frog .mood:not(.frogAct) .frogIris,.frog .frogAct :is(#features,.frogRest),.frog :is(.wide,.seated) .frogStand,.frog :is(.flat,.nap) #frogLegs{display:none}
+.frog .mood.frogAct #gaze{display:inline}
+.frog #features{translate:-2px -52px;scale:.75;transform-origin:112px 134px;stroke:#604318}
+.frog #eyes{transform-origin:110px 82px}
+.frog #gear{translate:0 -22px;scale:.7;transform-origin:112px 84px}
+.frog :is(.nap,.flat) #face{transform-origin:112px 190px;translate:0 12px}
+.frog .flat #face{transform-origin:112px 127px;rotate:-82deg;translate:0 27px}
+.frog .nap #face{rotate:-10deg}
+/* Raise the torso, lengthening only the standing legs. */
+.frog body:not(.peek,.flat,.nap,.pull,.mini,.seated,.wide) #face{translate:0 -14px}
+.frog body:not(.peek,.flat,.nap,.pull,.mini,.seated,.wide) .frogStand path:first-child{transform-origin:112px 170px;transform:scaleY(1.42)}
+.frog body:not(.peek,.flat,.nap,.pull,.mini,.seated,.wide) .frogStand path:last-child{translate:0 14px}
+.frog .pull #frogLegs{transform-origin:112px 172px;translate:0 4px}
+.frog .pull #bounce{transform-origin:112px 53px}
+.frog .pull .frogRest{display:none}
+.frogHang{display:none}
+.frog .pull .frogHang{display:inline;transform-origin:112px 114px;animation:dangle .53s ease-in-out infinite alternate}
+@keyframes dangle{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.frog .peek #face{translate:0 35px}
+.frog .peek #face .frogRest{display:none}
+.frog .mood #pose,.frog .mood #features{animation:none}
+.frog .frogRest{animation:belly 3s ease-in-out infinite}
+@keyframes belly{50%{transform:translateY(-3px)}}
+.frog #asking,.frog #paw rect,.frog #gear *{stroke:#826128}
+.frog #paw rect,.frog #reach>.skin,.frog #beans>.skin,.frog #badge{fill:#ffda67;stroke:#906627}
+.frog #beans g,.frog #paw g{fill:#88652c;stroke:none}
+.frog #note span{background:#fffae1;border-color:#b59854;color:#66501d}
+.frogArt *:not(.skin),#frogProps *{pointer-events:none}
+#frogProps *{transition:none}
 .pupArt,#pupProps,.pupHang,.pup .jelly,.styles button.pupPick :is(.jelly,.milkArt,.payArt,.pen),.styles button:not(.pupPick) .pupArt{display:none}
 .pup .pupArt,.styles button.pupPick .pupArt,.pup .mood #pupProps,.pup :is(.nap,.pull,.flat) #pose,.pup .pull .pupHang{display:inline}
 .pup :is(.pull,.flat,.nap) #puff,.pup :is(.pull,.flat,.pupScene) .pupHug,.pup :is(.pull,.flat,.pupScene) .pupCloud,.pup .pupHat #gear{display:none}
@@ -297,8 +329,8 @@ let inkCSS=#"""
 .milk #heart{fill:#ff9db4}
 .milk #gear *{stroke:#915c57}
 """#
-func themed(_ html:String,style:Bool=ink,pay:Bool=salary,milkMouse:Bool=milk,puppy:Bool=pup,wear:Int=outfit)->String{
-    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(pay ? "salary":style ? "ink":milkMouse ? "milk":puppy ? "pup":"")\"><head><style>"+inkCSS+wearRules+"</style>"+html
+func themed(_ html:String,style:Bool=ink,pay:Bool=salary,milkMouse:Bool=milk,puppy:Bool=pup,amphibian:Bool=frog,wear:Int=outfit)->String{
+    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(pay ? "salary":style ? "ink":milkMouse ? "milk":puppy ? "pup":amphibian ? "frog":"")\"><head><style>"+inkCSS+wearRules+"</style>"+html
 }
 let petHTML=#"""
 <meta charset="utf-8"><style>
@@ -323,7 +355,7 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 .shut #eyes{transform:scaleY(.05)}
 .sleep #pose{transform:scale(1.035,.88)}
 #loaf,.flat #pose{display:none}
-html:not(.pup) .flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
+html:not(.pup):not(.frog) .flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
 #softFace{transition:none;transform-origin:112px 144px}
 .rub #paws{animation:rub .65s infinite alternate}
 @keyframes rub{from{transform:translateY(-47px) scaleX(.7)}to{transform:translateY(-58px) scaleX(.56)}}
@@ -554,7 +586,44 @@ html:not(.pup) .flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
  </g>
  <path class="pupHang" d="M75 150Q57 186 76 181L85 158M149 150Q167 186 148 181L139 158"/>
 </g>
-<g id="gaze" fill="#171518"><g id="eyes"><g class="pupArt" fill="#779fd3"><ellipse cx="83" cy="134" rx="6" ry="9"/><ellipse cx="141" cy="134" rx="6" ry="9"/></g><path class="payArt" stroke="#294e91" stroke-linecap="round" stroke-width="9" d="M83 124v17M141 124v17"/><path class="pen" fill="#111" d="M77 131q1-7 6-6q6 1 5 9q-1 7-6 6q-6-1-5-9M136 132q0-7 5-7q6 0 6 8q0 7-6 7q-5 0-5-8"/><g class="jelly"><ellipse cx="83" cy="134" rx="8" ry="9"/><ellipse cx="141" cy="134" rx="8" ry="9"/><g fill="white"><circle cx="81" cy="131" r="2.6"/><circle cx="139" cy="131" r="2.6"/></g></g><g class="milkArt"><path stroke="#915c57" stroke-width="7.5" stroke-linecap="round" fill="none" d="M97 124v12M127 124v12"/></g></g>
+<g class="frogArt" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <radialGradient id="custard" cx=".62" cy=".22" r=".82">
+   <stop stop-color="#fff39b"/><stop offset=".46" stop-color="#ffdb57"/><stop offset=".83" stop-color="#edaa36"/><stop offset="1" stop-color="#c57b26"/>
+  </radialGradient>
+  <radialGradient id="frogCream" cx=".6" cy=".3" r=".75"><stop stop-color="#fff0c8"/><stop offset="1" stop-color="#e9bc70"/></radialGradient>
+  <radialGradient id="iris" cx=".6" cy=".6" r=".6"><stop stop-color="#dcf3bd"/><stop offset=".76" stop-color="#97bf66"/><stop offset="1" stop-color="#648948"/></radialGradient>
+  <linearGradient id="frogFoot" x2="0" y2="1"><stop stop-color="#997333"/><stop offset="1" stop-color="#503914"/></linearGradient>
+ </defs>
+ <g id="frogLegs" fill="url(#custard)" stroke="#ac7129" stroke-width="1.6">
+  <g class="frogStand">
+   <path class="skin" d="M73 166Q65 184 88 205H98L107 174M117 174Q128 200 133 205H145Q157 186 151 164"/>
+   <path class="skin" fill="url(#frogFoot)" d="M98 200Q83 198 68 207Q60 217 100 211ZM133 201Q115 205 117 213Q122 218 148 213L145 202Z"/>
+  </g>
+  <g class="frogSquat">
+   <path class="skin" d="M83 162Q18 170 57 204H73L65 187L100 180M141 162Q206 170 167 204H151L159 187L124 180"/>
+   <path fill="url(#frogFoot)" d="M73 201Q38 198 33 212H75ZM151 201Q186 198 191 212H149Z"/>
+  </g>
+ </g>
+ <path class="skin" fill="url(#custard)" stroke="#c48a32" stroke-width="1.8" d="M76 86C76 41 140 37 149 85C155 111 187 141 166 172C145 202 69 197 56 160C45 132 78 113 76 86Z"/>
+ <ellipse class="skin" cx="108" cy="148" rx="43" ry="32" fill="url(#frogCream)"/>
+ <g class="frogHang" fill="none">
+  <path stroke="#f5b839" stroke-width="19" d="M77 114Q46 137 56 168M147 114Q178 137 168 168"/>
+  <path stroke="#775522" stroke-width="6" d="M52 167v10M57 167l2 12M62 167l3 9M172 167v10M167 167l-2 12M162 167l-3 9"/>
+ </g>
+ <g class="frogRest">
+  <path d="M76 115Q43 144 83 148M147 114Q171 143 131 150" stroke="#c28a36" stroke-width="21" fill="none"/>
+  <path d="M76 114Q43 143 83 147M147 113Q171 142 131 149" stroke="#fac64b" stroke-width="19" fill="none"/>
+  <path d="M79 144l10-5M79 147l12-1M79 150l11 2M133 146l-9-6M133 149l-12-2M133 152l-12 2" fill="none" stroke="#775522" stroke-width="6"/>
+ </g>
+ <g class="frogSit" fill="url(#frogFoot)">
+  <path d="M61 186Q51 158 65 166Q69 152 76 164Q85 154 88 168Q101 164 93 187Q79 219 61 186M131 187Q123 164 136 168Q139 154 148 164Q155 152 159 166Q173 158 163 186Q145 219 131 187"/>
+ </g>
+ <g class="frogIris" fill="url(#iris)"><circle cx="88" cy="81" r="11"/><circle cx="132" cy="81" r="12"/></g>
+ <path class="frogLids" stroke="#765326" stroke-width="3" fill="none" d="M80 81q8 6 16 0M124 81q8 6 16 0"/>
+ <path class="frogLip" d="M96 99q14 1 25 0" stroke="#623812" stroke-width="2.8"/>
+</g>
+<g id="gaze" fill="#171518"><g id="eyes"><g class="frogArt" fill="#141610"><circle cx="88" cy="82" r="6.5"/><circle cx="132" cy="82" r="7"/></g><g class="pupArt" fill="#779fd3"><ellipse cx="83" cy="134" rx="6" ry="9"/><ellipse cx="141" cy="134" rx="6" ry="9"/></g><path class="payArt" stroke="#294e91" stroke-linecap="round" stroke-width="9" d="M83 124v17M141 124v17"/><path class="pen" fill="#111" d="M77 131q1-7 6-6q6 1 5 9q-1 7-6 6q-6-1-5-9M136 132q0-7 5-7q6 0 6 8q0 7-6 7q-5 0-5-8"/><g class="jelly"><ellipse cx="83" cy="134" rx="8" ry="9"/><ellipse cx="141" cy="134" rx="8" ry="9"/><g fill="white"><circle cx="81" cy="131" r="2.6"/><circle cx="139" cy="131" r="2.6"/></g></g><g class="milkArt"><path stroke="#915c57" stroke-width="7.5" stroke-linecap="round" fill="none" d="M97 124v12M127 124v12"/></g></g>
 <g stroke="#171518" stroke-width="3.5" stroke-linecap="round" fill="none">
 <path id="closed" d="M76 135q7 7 14 0M134 135q7 7 14 0"/>
 <path id="mouth" d="M101 144c0 9 11 9 11 0c0 9 11 9 11 0"/>
@@ -582,7 +651,7 @@ html:not(.pup) .flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
 </g>
 </g>
 <g id="paws"><use href="#paw" x="70" y="194"/><use href="#paw" x="154" y="194"/></g>
-</g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g><g id="pupProps" stroke="#739ccc" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"></g><g id="payProps" stroke="#513127" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g><g id="milkProps" stroke="#915c57" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
+</g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g><g id="frogProps" stroke-linejoin="round" stroke-linecap="round"></g><g id="pupProps" stroke="#739ccc" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"></g><g id="payProps" stroke="#513127" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g><g id="milkProps" stroke="#915c57" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
 <g id="flower" stroke-linecap="round" stroke-width="2" stroke="#493341"><path d="M145 201l14-36" stroke="#457856" stroke-width="3"/><path fill="#90cc8f" d="M151 186q-18 0-14-12q11 1 14 12M150 191q8-16 18-9q-5 11-18 9"/>
 <path fill="#ff99b5" d="M159 149c9-10 17 0 11 8c14 4 6 17-3 13c-1 14-16 10-15 1c-14 6-17-10-7-13c-7-10 7-17 14-9Z"/><circle fill="#ffe37d" cx="158" cy="161" r="5"/></g>
 <g id="snack" stroke="#412435" stroke-width="1.6"><path fill="#ffac93" d="M111 173l8-4 26 32-15 8Z"/><path fill="white" d="M117 185l10-6 10 12-12 7Z"/><path fill="#d57247" d="M111 174q-8-14 7-5Z"/></g>
@@ -644,7 +713,7 @@ function milkPool(s,w){
  C${238-x} 195 ${233-x} ${y+20} ${203-x} ${y+15-8*s} Q${196-x} ${y} 112 ${y}Z`
 }
 function melt(now){
- if(isPup())return
+ if(isPup()||isFrog())return
  const age=now-meltingAt
  const ease=v=>v*v*(3-2*v)
  const sink=ease(Math.min(1,Math.max(0,age/1050),(Math.max(0,until-now))/720))
@@ -677,7 +746,9 @@ function stopPupMotion(){
 }
 function clearPay(){
  stopPupMotion()
- for(const id of ['payProps','milkProps','pupProps']){
+ classes.remove('wide','seated','frogAct')
+ el('pose').getAnimations().filter(a=>a.id==='frogPose').forEach(a=>a.cancel())
+ for(const id of ['frogProps','payProps','milkProps','pupProps']){
   const layer=el(id)
   layer.getAnimations({subtree:true}).forEach(a=>a.cancel())
   layer.replaceChildren()
@@ -794,6 +865,145 @@ function peekGesture(p){
 }
 const isSalary=()=>document.documentElement.classList.contains('salary')
 const isMilk=()=>document.documentElement.classList.contains('milk')
+const isFrog=()=>document.documentElement.classList.contains('frog')
+function frogScene(i){
+ if(!isFrog()||i<125)return
+ classes.add('frogAct')
+ const layer=el('frogProps')
+ const line=(d,c='#65431b',w=3,f='none')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="'+f+'"/>'
+ const dot=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'
+ function part(svg,keys=[],pivot='112px 148px',duration=1150){
+   const g=document.createElementNS('http://www.w3.org/2000/svg','g')
+   layer.append(g);g.innerHTML=svg;g.style.transformOrigin=pivot
+   if(keys.length)g.animate(keys.map(transform=>({transform})),{duration,iterations:Infinity,easing:'ease-in-out'})
+ }
+ const bob=['none','translateY(-5px)','none']
+ const turn=a=>['none','rotate('+a+'deg)','none']
+ const hand='#775624'
+ function arm(side,x,y,ex,ey,angle,sign='',speed=910){
+   const sx=side?146:77
+   const d='M'+sx+' 115Q'+ex+' '+ey+' '+x+' '+y
+   const fingers=sign==='v'?'M0 0L-11 -18M0 0L10 -17':sign==='down'?'M0 0v17':sign==='wave'?'M-6 0l-4-11M0 0v-15M6 0l4-11':'M0 -6h11M0 0h13M0 6h10'
+   const palm='<g style="transform-origin:0 0" transform="translate('+x+' '+y+') scale('+(side?-1:1)+' 1)">'+dot(0,0,9,hand)+line(fingers,hand,5)+'</g>'
+   part(line(d,'#ba802c',21)+line(d,'#ffd053',18)+palm,turn(angle),sx+'px 115px',i===125?1350:speed)
+ }
+ const rest=()=>arm(0,87,147,45,145,7)
+ const smile='M96 97Q109 111 124 97Z'
+ let mouth='M96 99H122'
+ switch(i){
+ case 125:
+   mouth=smile;arm(0,93,137,47,150,16);arm(1,124,160,179,146,13);break
+ case 126:
+   classes.add('seated');arm(0,67,108,39,174,-3);arm(1,136,169,163,155,4);break
+ case 127:
+   mouth='M92 97Q111 116 128 97Q111 103 92 97Z'
+   arm(0,106,164,53,154,4);arm(1,116,165,173,148,-4);break
+ case 128:
+ case 131:
+   if(i===131){classes.add('seated');part(dot(111,64,13,'#f579575e'),bob)}
+   arm(0,81,60,29,93,4);arm(1,143,60,196,93,-4)
+   mouth='M102 103q7-9 15 0';break
+ case 129:
+   arm(0,43,53,48,93,-10,'wave');arm(1,181,53,178,88,10,'wave')
+   mouth='M101 102q8-17 17 0Z'
+   part(line('M82 204H196L213 147H125L108 198H82Z','#475160',3,'#8491a2')+dot(160,175,6,'#edf7ff'));break
+ case 130:
+   arm(0,54,168,41,140,9);arm(1,164,168,175,138,-9)
+   part(line('M107 194v12M128 196v15M148 194v10','#c59538'),bob)
+   break
+ case 132:
+   arm(0,51,114,43,153,11,'down');arm(1,137,155,169,141,-5)
+   mouth='M94 103Q111 91 125 103Z';break
+ case 133:
+   arm(0,74,63,29,111,5);arm(1,157,165,176,135,-5)
+   part(line('M170 60C170 38 206 41 196 60Q193 65 184 69V74','#c55537',7)+dot(184,86,4,'#c55537'),bob);break
+ case 134:
+   classes.add('wide');rest();arm(1,189,88,177,127,18,'wave');break
+ case 135:
+   classes.add('wide');arm(0,65,85,18,113,8,'v');arm(1,157,85,206,113,-8,'v')
+   mouth=smile;part(line('M102 101Q110 128 118 101Z','#cb6252',1.5,'#ff8b86'),bob);break
+ case 136:
+   classes.add('seated')
+   part(line('M73 80a16 14 0 1 0 32 0a16 14 0 1 0-32 0M116 80a16 14 0 1 0 32 0a16 14 0 1 0-32 0M105 80q5-5 11 0','#975522',2.5))
+   part(line('M63 123L112 137L161 123V165L112 180L63 165Z','#285678',3,'#4a89ad')+line('M112 137V180M67 120L112 133L157 120','#f6e2b4',4),bob,'112px 148px',2200)
+   arm(0,65,148,41,143,4);arm(1,158,148,181,142,-4);break
+ case 137: // The beat lands on alternating sides of the belly.
+   classes.add('wide')
+   arm(0,81,132,38,156,30,'',540);arm(1,143,153,187,143,30,'',540)
+   part(line('M44 152l-14 6M42 143H28M180 153l14 6M181 144h15','#b87a27',4),bob,'112px 145px',270)
+   mouth=smile;break
+ case 138:
+   classes.add('wide');arm(0,37,107,51,144,35,'wave',600);arm(1,180,77,162,112,24,'wave',600)
+   part(line('M68 71H151L145 89Q124 105 115 78H104Q100 103 76 89Z','#332d25',3,'#343239')+line('M79 82l9-7M125 82l9-7','#fdf7ca',3))
+   break
+ case 139:
+   classes.add('seated')
+   arm(0,65,100,37,148,4);arm(1,157,100,185,148,-4)
+   part(dot(187,57,13,'#fdf7c9')+dot(194,51,4,'white')+dot(174,80,5,'#a4d3df'),['none','translate(-12px,-21px)','none'],'180px 60px',1700)
+   mouth='M103 100q6 10 13 0q-7-7-13 0';break
+ case 140:
+   rest();arm(1,155,156,168,141,-6)
+   part(line('M38 64l8 4M37 77l9-4','#788885',5)+dot(45,71,5,'#342e26'),['translate(-15px,-12px)','translate(15px,-19px)','none','translate(-7px,-15px)','translate(-15px,-12px)'],'45px 71px',1500)
+   part(line('M108 100Q77 102 45 71','#ea7773',7)+dot(45,71,6,'#f78f8b'),['scale(0)','scale(0)','scale(1)','scale(0)','scale(0)'],'108px 100px',1500)
+   break
+ case 141:
+   classes.add('wide');const liftBar=['none','translateY(-19px)','none']
+   for(const x of [62,162]){
+     const armPath=x===62?'M77 115Q46 126 62 138':'M147 115Q178 126 162 138'
+     part(line(armPath,'#ba802c',21)+line(armPath,'#ffd053',18),turn(x===62?56:-56),x===62?'77px 115px':'147px 115px',560)
+   }
+   part(line('M79 65l18 7M123 72l18-7','#5e461f',4))
+   part(line('M52 138H172M48 116v44M176 116v44','#545d62',9)+line('M37 124v28M187 124v28','#8598a3',7)+dot(55,138,11,hand)+dot(169,138,11,hand),liftBar,'112px 138px',560)
+   mouth='M101 103Q110 94 120 103';break
+ case 142:
+   classes.add('seated')
+   part(line('M59 135H165L156 175H68Z','#a84d3e',3,'#ee7861')+line('M69 140H154M72 149H91M130 149H151','#fff0be',4))
+   arm(0,70,152,39,146,6);arm(1,144,105,189,129,-6)
+   part(line('M104 100Q88 121 104 135M112 100Q126 120 113 135M119 100L113 135','#fff3bf',4)+line('M110 110L158 95M110 111L158 105','#663a22',3),bob,'112px 120px',450)
+   break
+ case 143:
+   classes.add('seated')
+   part(line('M61 125L109 136L163 126V174L111 184L61 174Z','#385044',3,'#65a27c')+line('M111 137v45M68 163l12-21 12 21M74 155h12M134 145v17l-8-7M147 145v17l-8-7','#fff7cd',3),turn(5))
+   arm(0,66,152,47,136,5);arm(1,157,152,177,137,-5)
+   part(line('M165 55q5-17 16-5q4 6-8 12v4','#aa562c',4)+dot(173,73,3,'#aa562c'),bob)
+   break
+ case 144:
+   arm(0,61,126,47,142,9);arm(1,163,126,177,142,-9)
+   part(line('M60 111H164V176H60Z','#9b6c33',3,'#dcb577')+line('M105 113V139L112 134L119 139V113','#fff2c3',3,'#fff2c3')+line('M80 164V142l-7 8M80 142l7 8M143 164V142l-7 8M143 142l7 8'),bob)
+   break
+ case 145:
+   rest();arm(1,162,118,200,159,6)
+   part(line('M165 145V82','#72511a',6)+line('M165 88Q126 71 157 57Q170 33 178 63Q205 81 165 88','#c54f37',3,'#ff8765')+dot(166,74,7,'#ffdc62'),turn(-17),'165px 127px',570)
+   part(line('M177 59Q197 43 180 29M155 53Q141 38 157 28','#b2b8ab',4),bob)
+   mouth='M95 103Q112 93 127 103Z';break
+ case 146:
+   classes.add('wide');arm(0,42,76,43,127,-14,'wave',550);arm(1,181,77,183,127,14,'wave',550)
+   part(line('M70 53Q112 23 151 53L147 65Q111 41 75 65Z','#ae5133',2,'#e96f46')+line('M76 58L45 40M75 60L42 64','#d35939',7))
+   mouth=smile;break
+ case 147:
+   arm(0,65,90,45,133,8);arm(1,152,95,187,127,-8)
+   part(line('M51 89L62 124H159L172 89Z','#568b8e',3,'#b1e9ed')+line('M73 104H149M83 113H141','#fff',3),bob)
+   part(line('M37 57l-9-7M38 73H23M189 57l9-7M188 73h15','#87bdcf',5),turn(9),'112px 95px',480)
+   break
+ case 148:
+   rest();arm(1,145,135,176,128,6)
+   part(line('M148 145L174 85','#69491e',5)+line('M151 35H216V85H151Z','#996f36',3,'#fff7ce')+'<text x="183" y="69" text-anchor="middle" font-size="26" font-weight="800" fill="#914b32">下班</text>',turn(-6),'148px 135px',850)
+   mouth=smile;break
+ }
+ if(i!==147)part(line(mouth,'#653818',2.6,'#7a422a'))
+ const lean=i===126?-24:i===130?69:i===127?8:i===132?-10:0
+ const pose=el('pose')
+ if([137,138,146,147].includes(i)){
+   const dance=i===147?['none','translateY(-5px)','translateY(3px)','none']:
+     ['rotate(-5deg)','rotate(5deg)','rotate(-5deg)']
+   const move=pose.animate(dance.map(transform=>({transform,transformOrigin:'112px 192px'})),{duration:i===147?480:1100,iterations:3,easing:'ease-in-out'})
+   move.id='frogPose'
+ }else if(lean||i===129){
+   const frames=i===129?['none','translateY(-17px)','none']:['none','rotate('+lean+'deg)','rotate('+lean+'deg)','none']
+   const motion=pose.animate(frames.map(transform=>({transform,transformOrigin:'112px 143px'})),{duration:i===129?850:2950,iterations:i===129?4:1,easing:'ease-in-out'})
+   motion.id='frogPose'
+ }
+}
 const isPup=()=>document.documentElement.classList.contains('pup')
 function pupScene(i){
  if(!isPup()||i<101)return
@@ -1086,7 +1296,7 @@ function payScene(i){
  const wave=['rotate(-6deg)','rotate(6deg)','rotate(-6deg)']
  const bars='M83 124v17M141 124v17'
  if(el('look').getAttribute('d')===dots)el('look').setAttribute('d',bars)
- if(scene<41 || (scene>=53 && scene<=64) || scene>76)return
+ if(scene<41 || (scene>=53 && scene<=64) || (scene>76 && scene<149) || scene>160)return
  classes.add('prop')
  if([43,45].includes(scene))classes.add('hat')
  switch(scene){
@@ -1213,6 +1423,64 @@ function payScene(i){
      path('M69 65Q59 44 84 46Q85 18 112 24Q139 18 140 46Q165 44 155 65Q112 82 69 65Z',gold)+
      path('M96 48v2M128 48v2M106 55l6 6 6-6Z','#ff9162'),['translateY(8px)','translateY(-9px)','translateY(8px)'],1120)
    piece(sparkle,bob);break
+ case 149: // Stamping the last page
+   face('M72 123l19 6M152 123l-19 6M84 133v6M140 133v6','M104 149h16')
+   piece(path('M36 179H176L187 207H47Z')+path('M59 188h48M62 197h35','none')+path(left))
+   piece(path('M157 147Q175 167 142 173L130 158')+path('M119 179h37v-11h-10q11-26-9-26q-18 0-9 26h-9Z',pink),['translateY(-4px)','translateY(6px)','translateY(6px)','translateY(-4px)'],560)
+   piece(path('M125 195l7 5 15-11','none'),['scale(0)','scale(1)','scale(1)','scale(0)'],560,'135px 195px');break
+ case 150:
+   face('M73 128h19M132 128h19M76 132v4M135 132v4','M103 149l7-3 9 3')
+   piece(path('M47 147H177V206H47Z','#96bacc')+path('M47 147l65 35 65-35','none')+path('M65 153q-8-24 13-18q14 1 9 18ZM137 153q-4-23 13-18q17 0 9 18Z'),['none','translateY(12px)','translateY(12px)','none'],1800)
+   piece(path('M181 88q14 22 0 22q-13 0 0-22Z','#8adcf4'),bob);break
+ case 151:
+   face('M73 134q10 7 20 0M131 134q10 7 20 0','M106 149a6 5 0 1 0 12 0a6 5 0 1 0-12 0')
+   piece(arms)
+   piece('<circle cx="129" cy="118" r="15" stroke="#689eb9" fill="#b9ecff" fill-opacity=".77"/>'+path('M129 108q7 0 9 7','none'),['scale(.18)','scale(1.32)','scale(.2)'],1670,'118px 129px')
+   piece(path('M171 79h14l-14 14h14M184 51h19l-19 19h19','none'),bob,1600);break
+ case 152: // Clock hands race
+   face('M80 124v15M137 124v15','M103 151q9-8 18 0')
+   piece('<circle fill="#fff1c9" cx="112" cy="174" r="32"/>'+path('M112 147v5M112 196v5M85 174h5M134 174h5M112 174l-11 8','none'))
+   piece(path('M112 174v-17','none'),['none','rotate(360deg)'],1200,'112px 174px')
+   piece(arms);break
+ case 153:
+   face(up,grin)
+   piece(path('M57 176L43 151Q49 137 61 149L79 172M145 172L163 149Q175 137 181 151L167 176'),wave,600)
+   piece(path('M66 180H158L148 207H76Z',gold)+path('M73 191h78M112 181v25','none'))
+   piece('<circle cx="112" cy="61" r="18" fill="#ffda48"/>'+path('M104 52l8 8 8-8M103 62h18M112 61v10','none'),['translateY(4px)','translateY(-21px)','translateY(4px)'],900)
+   piece(sparkle,bob);break
+ case 154:
+   face('M74 133h18M132 133h18','M100 148h24')
+   piece(path('M68 155Q49 185 117 178Q136 161 109 162L82 166'))
+   piece(path('M156 156Q167 184 98 184Q81 168 102 169L140 164'),bob,1200)
+   piece(path('M165 77h1M182 77h1M199 77h1','none'),bob,1450);break
+ case 155:
+   face('M72 133q10-16 20 0M141 126v13',smile)
+   piece(path('M64 153H160V204H64Z','#fff4cf')+path('M64 153l48 31 48-31','none')+group(0,8,path('M112 186C88 172 105 162 112 171C119 162 136 172 112 186Z',pink))+arms,wave,1350)
+   piece(group(74,-87,path(heart,pink)),bob);break
+ case 156:
+   face('M72 126l17 7-17 6M152 126l-17 7 17 6',grin)
+   piece(path('M42 190Q112 176 182 190V207H42Z','#81bac3')+path('M66 190v12M91 187v15M117 187v15M143 189v13','none'))
+   piece(path('M70 154Q54 176 88 183Q106 170 80 162'),['none','translateY(9px)','none'],300)
+   piece(path('M154 154Q170 176 136 183Q118 170 144 162'),['none','translateY(9px)','none'],300,'145px 170px',150)
+   piece(path('M35 91V62l22-7v26M35 91q-18-3-13 7q10 5 13-7M57 81q-18-3-13 7q10 5 13-7',blue),bob,550);break
+ case 157:
+   face('M74 128h18M132 128h18M84 133v3M142 133v3','M104 147h16')
+   piece(path('M111 190C57 200 68 150 112 151C168 149 169 196 111 190Z','#ffe3bd')+path('M88 159l8 10M105 155l7 11M123 155l7 10','none')+arms,bob,780)
+   piece(path('M76 139l-4 5M143 141l6 6','none'),wave,780);break
+ case 158:
+   face('M71 121l19 6M153 121l-19 6M84 131v9M140 131v9',pout)
+   piece(path('M51 154h115v50H51Z','#f3d9a1')+path('M51 167h115M51 180h115M51 193h115','none')+arms,['translateY(10px)','translateY(-9px)','translateY(10px)'],1000)
+   piece(path('M179 108q-6-7 1-12q-2-10 10-6q8-10 12 2q12 9-2 14M175 113l-5 6','none'),bob,470);break
+ case 159:
+   face('M74 132q9 7 18 0M132 132q9 7 18 0',smile)
+   piece(path('M78 156H145V180Q144 199 110 199Q78 199 78 180ZM145 162q30 0 19 16l-19 4','#b6dbc1')+arms,bob,1850)
+   piece(path('M86 151q-9-8 0-15M136 151q-8-7 0-12','none'),['none','translate(-7px,-9px)','none'],1200);break
+ case 160:
+   face(bars,grin)
+   classes.add('hat')
+   piece(path('M112 89V62','none')+path('M112 69Q69 64 78 41Q107 38 112 69Q115 39 149 40Q155 61 112 69Z','#8ac968'),wave,1120,'112px 86px')
+   piece(path('M73 156H151L141 202H83Z','#ec9876')+path('M73 155H151V169H73Z','#ffce9c')+arms,bob,1700)
+   piece(sparkle,bob);break
  case 52:
    face(up,grin)
    piece(path('M63 153Q71 184 108 143Q112 132 98 136L83 147'),wave,390)
@@ -1233,6 +1501,7 @@ function expression(i){
  payScene(i)
  milkScene(i)
  pupScene(i)
+ frogScene(i)
  classes.toggle('lookOn',!!el('look').getAttribute('d'))
  if(i>=21&&i<=40){
    const [a,b]=gestures[i-21],body=el('bounce')
@@ -1273,9 +1542,17 @@ const pupReactions={
  flower:[[112],[119],[119],[106],[101]],
  snack:[[113],[102],[121],[113],[102]]
 }
+const frogReactions={
+ touch:[[135],[127],[125],[135],[134]],
+ grip:[[134],[127],[126],[125],[133]],
+ protest:[[129],[128],[131],[133],[132]],
+ coin:[[130],[127],[125],[135],[136]],
+ flower:[[135],[127],[126],[125],[134]],
+ snack:[[125],[127],[125],[125],[127]]
+}
 let previousReaction=-1
 function reaction(event,p){
- const themed=isSalary()?salaryReactions:isMilk()?milkReactions:isPup()?pupReactions:null
+ const themed=isSalary()?salaryReactions:isMilk()?milkReactions:isPup()?pupReactions:isFrog()?frogReactions:null
  const regular=reactions[event][p]
  const options=themed?[...regular,...themed[event][p],...themed[event][p]]:regular
  const fresh=options.filter(id=>id!==previousReaction)
@@ -1287,7 +1564,7 @@ function pet(p,answered=false,count=1){
  const body=el('bounce')
  body.getAnimations().forEach(a=>a.cancel())
  if(count<=3){
-   if(!isPup())jig()
+   if(!isPup()&&!isFrog())jig()
    const joy=[
      ['呼噜噜，继续摸嘛 ♡','再来一次！','开心得想打滚！'],
      ['嘿嘿，好舒服呀～','再摸摸耳朵吧 ♡','我喜欢这样！'],
@@ -1297,11 +1574,13 @@ function pet(p,answered=false,count=1){
    ]
    const face=traits[p].hit[count-1]
    const roll=Math.random()
-   if(isPup()){
+   if(isFrog()){
+     expression(answered?frogReactions.grip[p][0]:count===2?12:count===3?135:frogReactions.touch[p][0])
+   }else if(isPup()){
      expression(answered?4:count===2?12:count===3?13:4)
      pupMotion(p,count,answered)
    }else expression(answered?reaction('grip',p):roll<.28?12:roll<.52?([25,30].includes(face)?4:face):reaction('touch',p))
-   const reply=isPup()?['汪！再摸摸嘛～','耳朵也喜欢你 ♡','蹭蹭你的手！']:joy[p]
+   const reply=isFrog()?['呱！你好呀～','嘿嘿，再摸一下！','给你比个耶～']:isPup()?['汪！再摸摸嘛～','耳朵也喜欢你 ♡','蹭蹭你的手！']:joy[p]
    say(answered?'你来啦 ♡':reply[count-1],2000)
  }else if(count<=6){
    const annoyed=[
@@ -1311,11 +1590,13 @@ function pet(p,answered=false,count=1){
      ['轻轻摸就好啦','摸得太多啦！','哼，暂时不贴贴了！'],
      ['差不多了吧。','适可而止哦。','够了，不许再戳！']
    ]
-   if(isPup()){
+   if(isFrog()){
+     expression(count===4?133:count===5?frogReactions.protest[p][0]:132)
+   }else if(isPup()){
      expression(count===4?8:count===5?116:14)
      pupMotion(p,count)
    }else expression(count===4?8:count===5?(Math.random()<.3?traits[p].irritated:reaction('protest',p)):14)
-   say(annoyed[p][count-4].replace('猫',isPup()?'小狗':'猫'),1900)
+   say(annoyed[p][count-4].replace('猫',isPup()?'小狗':isFrog()?'奶蛙':'猫'),1900)
  }else{
    expression(7)
    say(traits[p].timeout,2600)
@@ -1362,8 +1643,8 @@ function companion(text,spar,dir){
  }
 }
 function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
- const lifted=drag&&(isSalary()||isMilk()||isPup())
- const torso=isPup()?'pupBody':isMilk()?'milkBody':'dangling'
+ const lifted=drag&&(isSalary()||isMilk()||isPup()||isFrog())
+ const torso=isFrog()?'frogLegs':isPup()?'pupBody':isMilk()?'milkBody':'dangling'
  trail(vx,vy)
  classes.toggle('payRun',isSalary()&&!mode&&!peek&&!drag&&!nap&&Math.hypot(vx,vy)>1)
  if((drag||nap||classes.contains('mini'))&&['ask','mood'].includes(mode))act('idle',1)
@@ -1394,7 +1675,7 @@ function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  }else if(el('pose').style.transform)el('pose').style.transform=''
  if(now>until&&mode){if(mode==='mood')clearPay();classes.remove(mode);mode='';el('bounce').getAnimations().forEach(a=>a.cancel())}
  if(now>next){blink=now+150;next=now+2200+Math.random()*5100}
- classes.toggle('peek',peek);classes.toggle('shut',(nap&&isPup())||now<blink||['happy','love','sleep','flat','rub','yawn','bouquet','treat'].includes(mode))
+ classes.toggle('peek',peek);classes.toggle('shut',(nap&&(isPup()||isFrog()))||now<blink||['happy','love','sleep','flat','rub','yawn','bouquet','treat'].includes(mode))
 
  document.body.style.setProperty('--hide',(peek?0:hide)+'px')
  classes.toggle('tucked',peek&&hide>0)
@@ -1472,8 +1753,89 @@ func offCountdown()->String {
     let left=8*3600-seconds
     return left>=0 ? timeText(left) : "-"+timeText(-left)
 }
+func offShort()->String {
+    let left=8*3600-seconds
+    let v=left>=0 ? left : -left
+    return (left>=0 ? "" : "-")+String(format:"%02d:%02d",v/3600,v/60%60)
+}
+func petStatusIcon(_ style:String)->NSImage {
+    let img=NSImage(size:NSSize(width:18,height:18),flipped:false){ _ in
+        func oval(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ fill:NSColor,_ stroke:NSColor?=nil,_ lw:CGFloat=1){
+            let p=NSBezierPath(ovalIn:NSRect(x:x,y:y,width:w,height:h))
+            fill.setFill();p.fill()
+            if let stroke{stroke.setStroke();p.lineWidth=lw;p.stroke()}
+        }
+        func roundRect(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ r:CGFloat,_ fill:NSColor,_ stroke:NSColor,_ lw:CGFloat){
+            let p=NSBezierPath(roundedRect:NSRect(x:x,y:y,width:w,height:h),xRadius:r,yRadius:r)
+            fill.setFill();p.fill();stroke.setStroke();p.lineWidth=lw;p.stroke()
+        }
+        func triangle(_ pts:[NSPoint],_ fill:NSColor,_ stroke:NSColor,_ lw:CGFloat){
+            let p=NSBezierPath();p.move(to:pts[0]);for q in pts.dropFirst(){p.line(to:q)};p.close()
+            fill.setFill();p.fill();stroke.setStroke();p.lineWidth=lw;p.lineJoinStyle = .round;p.stroke()
+        }
+        switch style {
+        case "milk":
+            let fill=NSColor(calibratedRed:0.97,green:0.81,blue:0.64,alpha:1),line=NSColor(calibratedRed:0.57,green:0.36,blue:0.34,alpha:1)
+            oval(2.2,10.5,5.2,5.2,fill,line,1.1);oval(10.6,10.5,5.2,5.2,fill,line,1.1)
+            oval(1.6,2.6,14.8,9.4,fill,line,1.1)
+            oval(5.2,7.2,1.5,2.0,NSColor(calibratedWhite:0.15,alpha:1))
+            oval(11.3,7.2,1.5,2.0,NSColor(calibratedWhite:0.15,alpha:1))
+            oval(7.8,5.4,2.4,1.5,line)
+        case "pup":
+            let fill=NSColor(calibratedRed:0.93,green:0.97,blue:1,alpha:1),line=NSColor(calibratedRed:0.5,green:0.64,blue:0.84,alpha:1)
+            oval(0.4,5.2,4.6,8.2,fill,line,1.1);oval(13,5.2,4.6,8.2,fill,line,1.1)
+            roundRect(3.2,2.6,11.6,10.2,4.8,fill,line,1.1)
+            oval(5.6,7.0,1.5,2.0,NSColor(calibratedRed:0.24,green:0.39,blue:0.6,alpha:1))
+            oval(10.9,7.0,1.5,2.0,NSColor(calibratedRed:0.24,green:0.39,blue:0.6,alpha:1))
+            oval(8.2,4.9,1.6,1.2,NSColor(calibratedRed:0.42,green:0.55,blue:0.75,alpha:1))
+        case "salary":
+            let fill=NSColor(calibratedRed:0.79,green:0.67,blue:0.56,alpha:1),line=NSColor(calibratedRed:0.32,green:0.19,blue:0.15,alpha:1)
+            triangle([NSPoint(x:2.3,y:10.5),NSPoint(x:3.0,y:15.8),NSPoint(x:6.3,y:12.6)],fill,line,1.1)
+            triangle([NSPoint(x:15.7,y:10.5),NSPoint(x:15.0,y:15.8),NSPoint(x:11.7,y:12.6)],fill,line,1.1)
+            roundRect(2,3.2,14,9.6,4.6,fill,line,1.1)
+            oval(5.3,8.0,1.5,2.4,NSColor(calibratedRed:0.16,green:0.3,blue:0.57,alpha:1))
+            oval(11.2,8.0,1.5,2.4,NSColor(calibratedRed:0.16,green:0.3,blue:0.57,alpha:1))
+            triangle([NSPoint(x:7.3,y:3.0),NSPoint(x:10.7,y:3.0),NSPoint(x:9,y:5.8)],NSColor(calibratedRed:0.16,green:0.3,blue:0.57,alpha:1),line,0.8)
+        case "frog":
+            let fill=NSColor(calibratedRed:0.95,green:0.84,blue:0.55,alpha:1),line=NSColor(calibratedRed:0.51,green:0.38,blue:0.16,alpha:1)
+            oval(1.6,2.8,14.8,8.4,fill,line,1.1)
+            oval(3.6,8.8,4.6,4.6,fill,line,1.1);oval(9.8,8.8,4.6,4.6,fill,line,1.1)
+            oval(5.1,10.4,1.6,2.2,NSColor(calibratedWhite:0.08,alpha:1))
+            oval(11.3,10.4,1.6,2.2,NSColor(calibratedWhite:0.08,alpha:1))
+            line.setStroke()
+            let mouth=NSBezierPath();mouth.move(to:NSPoint(x:5.6,y:5.8));mouth.curve(to:NSPoint(x:12.4,y:5.8),controlPoint1:NSPoint(x:7.5,y:4.4),controlPoint2:NSPoint(x:10.5,y:4.4));mouth.lineWidth=1;mouth.stroke()
+        case "ink":
+            let fill=NSColor.white,line=NSColor(calibratedWhite:0.1,alpha:1)
+            triangle([NSPoint(x:2.3,y:10.2),NSPoint(x:3.0,y:15.8),NSPoint(x:6.5,y:12.5)],fill,line,1.2)
+            triangle([NSPoint(x:15.7,y:10.2),NSPoint(x:15.0,y:15.8),NSPoint(x:11.5,y:12.5)],fill,line,1.2)
+            roundRect(2,3.2,14,9.6,4.6,fill,line,1.2)
+            oval(5.5,8.0,1.4,2.2,line);oval(11.1,8.0,1.4,2.2,line)
+            line.setStroke()
+            let whisk=NSBezierPath();whisk.move(to:NSPoint(x:0.6,y:7.2));whisk.line(to:NSPoint(x:3.2,y:7.8));whisk.move(to:NSPoint(x:17.4,y:7.2));whisk.line(to:NSPoint(x:14.8,y:7.8));whisk.lineWidth=1;whisk.stroke()
+        default:
+            let fill=NSColor.white,line=NSColor(calibratedRed:0.09,green:0.08,blue:0.09,alpha:1)
+            triangle([NSPoint(x:2.3,y:10.2),NSPoint(x:3.0,y:15.8),NSPoint(x:6.5,y:12.5)],fill,line,1.1)
+            triangle([NSPoint(x:15.7,y:10.2),NSPoint(x:15.0,y:15.8),NSPoint(x:11.5,y:12.5)],fill,line,1.1)
+            roundRect(2,3.2,14,9.6,4.6,fill,line,1.1)
+            oval(3.6,6.1,2.6,1.4,NSColor(calibratedRed:1,green:0.71,blue:0.77,alpha:1))
+            oval(11.8,6.1,2.6,1.4,NSColor(calibratedRed:1,green:0.71,blue:0.77,alpha:1))
+            oval(5.5,8.0,1.5,2.2,line);oval(11.0,8.0,1.5,2.2,line)
+        }
+        return true
+    }
+    img.isTemplate=false
+    return img
+}
+var statusIconStyle=""
 func display(){
-    status.button?.title=(running && blockers.isEmpty ? "☁ ":"Ⅱ ")+String(timeText(seconds).prefix(5))
+    let style=salary ? "salary":milk ? "milk":pup ? "pup":frog ? "frog":ink ? "ink":"jelly"
+    if style != statusIconStyle {
+        statusIconStyle=style
+        status.button?.image=petStatusIcon(style)
+        status.button?.imagePosition = .imageLeading
+        status.button?.imageScaling = .scaleProportionallyDown
+    }
+    status.button?.title=(running && blockers.isEmpty ? "" : "Ⅱ ")+"离下班 "+offShort()
 }
 func tick(){
 
@@ -1540,11 +1902,11 @@ let signatureFaces=[
     [37,38,27,28,18,5,1,4,13,20],
     [39,40,29,30,15,16,1,17,24]
 ]
-let salaryActions=["敲键盘","喝奶茶","发薪日","抱爱心","下班啦","掀文件","加油呀","挠头问号","慌了","搓搓手","盖被窝","捂嘴笑","摸鱼中","抱小熊","举牌＋1","求放过","干饭啦","头顶小鱼","辛苦啦","收到花花","上号啦","早安","晚安","举高高"]
+let salaryActions=["敲键盘","喝奶茶","发薪日","抱爱心","下班啦","掀文件","加油呀","挠头问号","慌了","搓搓手","盖被窝","捂嘴笑","摸鱼中","抱小熊","举牌＋1","求放过","干饭啦","头顶小鱼","辛苦啦","收到花花","上号啦","早安","晚安","举高高","疯狂盖章","文件后偷瞄","困到冒泡","盯钟等下班","接住工资","抱臂无语","悄悄递情书","键盘弹奏","偷啃面包","文件压顶","捧杯放空","头顶发芽"]
 let milkActions=["兴奋","泪汪汪","开心","打瞌睡","吓一跳","抱爱心","气呼呼","亮晶晶","闪亮大眼","嚎啕大哭","无语","门后探头","嘘～","点赞","半月眼","馋嘴","歪头问号","捂嘴哈欠","抱臂生气","笑出眼泪","有灵感","捧心","捏陶杯","小画家","飞踢","小提琴","探头看","敲手鼓","读书","小英雄","小侦探","小厨师","拜托啦","啦啦队","毕业啦","小忍者"]
 let salaryPools=[
-    [43,47,67,69,73,76], [48,50,52,68,70], [42,51,65,69],
-    [44,47,50,66,71,76], [41,48,65,67,70,73]
+    [43,47,67,69,73,76,149,153,156,158,160], [48,50,52,68,70,150,151,155,157,160], [42,51,65,69,151,152,154,157,159],
+    [44,47,50,66,71,76,150,153,155,156,159], [41,48,65,67,70,73,149,152,154,158,159]
 ]
 let milkPools=[
     [53,55,57,60,61,78,84,89,92,94,98], [54,64,77,81,87,91,97],
@@ -1559,24 +1921,40 @@ let pupPools=[
     [102,103,105,107,110,119,121,124],
     [101,102,106,112,113,118,123],
     [107,108,109,110,115,119,120,121]]
+let frogActions=["揉揉肚子","托腮发呆","拘谨陪笑","双手抱头","电脑前崩溃","放手一搏","坐地不信","倒竖拇指","挠头问号","马步出掌","吐舌比耶","戴眼镜读书","肚皮打鼓","墨镜摇摆","发呆冒泡","伸舌抓飞虫","硬撑举铁","暴风嗦面","倒着看书","纸箱挡肚","烫手烤串","头巾热舞","捂嘴喷嚏","举牌下班"]
+let frogPools=[
+    [130,134,135,137,138,140,141,146],
+    [126,127,133,139,143,144,147],
+    [125,126,131,136,139,140,142,145,148],
+    [125,127,135,137,142,144,145,146],
+    [132,133,134,136,138,141,143,147,148]
+]
 var emoteIDs:[Int] {
     let common=Array(baseEmotes.indices)
-    if salary {return common + Array(41...52) + Array(65...76)}
+    if salary {return common + Array(41...52) + Array(65...76) + Array(149...160)}
+    if frog {return common + Array(125...148)}
     if pup {return common + Array(101...124)}
     if milk {return common + Array(53...64) + Array(77...100)}
     return common
 }
-func idleChoices(_ p:Int, pay:Bool, mouse:Bool, dog:Bool, hour:Int, working:Bool)->[Int] {
+func idleChoices(_ p:Int, pay:Bool, mouse:Bool, dog:Bool, amphibian:Bool, hour:Int, working:Bool)->[Int] {
     let common=signatureFaces[p]
     var choices=common + Array(common.prefix(4))
     if pay {
         let special=salaryPools[p].filter{working || $0 != 41}
         choices += special + special
-        if working {choices += [41]} else {choices += [45,65]}
+        if hour>=17 {choices += [152,152]}
+        if (12...14).contains(hour) {choices += [157,151]}
+        if working {choices += [41,149,158]} else {choices += [45,65]}
         if hour>=21 || hour<6 {choices += [75,75]}
         else if hour<11 {choices += [74,74]}
     } else if mouse {
         choices += milkPools[p] + milkPools[p]
+    } else if amphibian {
+        let special=frogPools[p]
+        choices += special + special + special
+        if working {choices += [128,129,136]}
+        if hour>=17 {choices += [148,148]}
     } else if dog {
         let special=pupPools[p]
         choices += special + special
@@ -1586,10 +1964,10 @@ func idleChoices(_ p:Int, pay:Bool, mouse:Bool, dog:Bool, hour:Int, working:Bool
     return choices
 }
 func idleFace(_ last:Int)->Int {
-    let pool=idleChoices(personality,pay:salary,mouse:milk,dog:pup,hour:Calendar.current.component(.hour,from:Date()),working:running)
+    let pool=idleChoices(personality,pay:salary,mouse:milk,dog:pup,amphibian:frog,hour:Calendar.current.component(.hour,from:Date()),working:running)
     return pool.filter{$0 != last}.randomElement() ?? pool[0]
 }
-var emotes:[String] {baseEmotes + (salary ? salaryActions: milk ? milkActions:pup ? pupActions:[])}
+var emotes:[String] {baseEmotes + (salary ? salaryActions: milk ? milkActions:pup ? pupActions:frog ? frogActions:[])}
 let baseEmotes=["伸爪求摸","乖巧","吐舌","冒汗","大笑","亲亲","委屈","晕乎乎","不高兴","鼓脸","惊讶","大哭","星星眼","害羞笑","气鼓鼓","好奇","墨镜","捧杯","情书","纸箱","合爪","眨眼闪亮","哼小曲","脸红低头","偷看","困困点头","鼻涕泡","爱心亲亲","蹭脸","斜眼看","傲娇浅笑","元气欢呼","追蝴蝶","捂脸偷笑","紧张冒汗","睡眼惺忪","呼噜小梦","贴贴爱心","等你抱抱","挑眉审视","扭头装酷"]
 var askingUntil=0.0
 struct IdleClock {
@@ -1675,6 +2053,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         state["salary"]=salary
         state["milk"]=milk
         state["pup"]=pup
+        state["frog"]=frog
         state["emoteIDs"]=emoteIDs
         state["off"]=offCountdown()
         state["aliases"]=community.aliases
@@ -1752,12 +2131,22 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 .styles button.soft .jelly{display:inline}
 .styles button:hover,.styles button.chosen{box-shadow:inset 0 0 0 2px currentColor;background:#f7f7f7;color:#111}
 .quick{display:flex;margin:3px 0}.quick button{font-size:11px;padding:0 2px;gap:1px}
+.tabs{display:flex;gap:5px;margin:2px 0 5px}.tabs button{height:26px;justify-content:center;background:#fff5f9;border:1px solid #f0dbe6}.tabs button.on{background:#ffdfeb;color:#8d3157;box-shadow:inset 0 0 0 1.3px currentColor}
+.ink .tabs button{background:white;border:1.5px solid #222}.ink .tabs button.on{background:#191919;color:white}
+.milk .tabs button{background:#fffdf8;border-color:#e8d0b4}.milk .tabs button.on{background:#ffe6cf;color:#8a4b2c}
 .score{padding:7px;font:12px ui-monospace,monospace;border-bottom:1px dashed #bbb}
 #list{max-height:270px;overflow:auto}
 #mine{font:11px monospace}
 #notice{min-height:18px}
 .faces{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.faces button{height:32px;background:#fff3f7;justify-content:center;padding:0}.faces button:hover{background:#ffdae8}#page button{height:34px}#page{padding-top:4px}
- .pup body{background:#f6fbff;border-color:#c1daf5;color:#405e87}
+.frog body{background:#fffdf0;border-color:#f5dc91;color:#604924}
+.frog header,.frog .meter div{background:linear-gradient(120deg,#ffe085,#fff5ce 60%,#dcebb7)}
+.frog :is(button,input,strong,small,h4,em,i,.stats div,.shop span,.shop button,.tile+.tile button){color:#644c23;border-color:#e3cb84}
+.frog :is(.tile,.tile+.tile,.stats,.faces button,.shop button,.plus,.close,.meter,.styles button){background:#fff1bb}
+.frog :is(.wallet,button:hover,.styles button.chosen,.faces button:hover){background:#e4efc7;color:#465928}
+.frog button.save{background:#627d38;color:white}
+.styles button.frogPick svg{filter:none}
+.pup body{background:#f6fbff;border-color:#c1daf5;color:#405e87}
 .pup header,.pup .meter div{background:linear-gradient(115deg,#cde6ff,#eef7ff 60%,#ffeebd)}
 .pup :is(button,input,strong,small,h4,em,i,.stats div,.shop span,.shop button,.tile+.tile button){color:#41658d;border-color:#bad6f2}
 .pup :is(.tile,.tile+.tile,.stats,.faces button,.shop button,.plus,.close,.meter,.styles button){background:#e0f0ff}
@@ -1802,7 +2191,7 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 const s=\#(json), $=id=>document.getElementById(id),main=document.querySelector('main')
 const send=(id,value='')=>webkit.messageHandlers.cat.postMessage({id,value})
 $('name').textContent=s.name
-$('kind').textContent=s.secret?(s.pup?'大耳狗心情':s.milk?'奶茶鼠心情':'小猫心情'):s.menu?'陪伴菜单':s.pup?'大耳狗资料卡':s.milk?'奶茶鼠资料卡':'猫咪资料卡'
+$('kind').textContent=s.secret?(s.frog?'奶蛙心情':s.pup?'大耳狗心情':s.milk?'奶茶鼠心情':'小猫心情'):s.menu?'陪伴菜单':s.frog?'奶蛙资料卡':s.pup?'大耳狗资料卡':s.milk?'奶茶鼠资料卡':'猫咪资料卡'
 function update(a,b,c,d,money=s.balance,off=s.off){
  if($('balance')&&money!==undefined){
    $('balance').textContent=money
@@ -1826,12 +2215,30 @@ function socialUpdate(scores,online,names,whacks){
  if(section===-10)ranking()
  if(section===-11&&online&&$('notice')?.textContent==='正在连接中转…')notice('已连接 · 对方需要在线')
  if(section===-13&&$('local'))$('local').textContent=names.join('、');if(section===-13)notice('已添加 '+names.length+' 个名字 · '+(online?'已连接':'等待同步'))
- if(section===-14)whackRanking()
 }
-function ranking(){
+let rankTab=0
+function rankTabs(tab){
+ return '<div class="tabs"><button class="'+(tab===0?'on':'')+'" onclick="ranking(0)">五子棋联网榜</button><button class="'+(tab===1?'on':'')+'" onclick="ranking(1)">狂扁小朋友</button></div>'
+}
+function ranking(tab=rankTab){
+ rankTab=tab
+ const head=row('‹','排行榜',-6,'返回')+rankTabs(tab)
+ if(tab===1){
+   const name=h=>h===s.handle?'我':(s.aliases[h]||h.slice(0,8))
+   const rows=Object.entries(s.whacks||{}).filter(([k,n])=>k.length===24&&Number.isInteger(n)&&n>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+   main.innerHTML=head+'<small>'+(s.online?'已连接':'本地缓存')+' · 谁打了谁的宠物 · 次数越多越靠前 · 前 100 名</small><div id="list"></div>'
+   const list=$('list')
+   rows.slice(0,100).forEach(([k,n],i)=>{
+     const entry=document.createElement('div')
+     entry.className='score'
+     entry.textContent=(i+1)+'　'+name(k.slice(0,12))+' 狂扁 '+name(k.slice(12))+' 的宠物　　'+n+' 次'
+     list.appendChild(entry)
+   })
+   return
+ }
  const won=p=>p[1]||0,lost=p=>Math.min(0,p[3]||0),net=p=>won(p)+lost(p),mine=s.scores[s.handle]||[]
  const rows=Object.entries({...{[s.handle]:[0,0,0,0]},...s.scores}).sort((a,b)=>net(b[1])-net(a[1])||won(b[1])-won(a[1])||a[0].localeCompare(b[0]))
- main.innerHTML=row('‹','五子棋联网榜',-6,'返回')+row('✦','狂扁小朋友',-14,'次数榜  ›')+'<small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+won(mine)+' · 我的负局 '+lost(mine)+' · 前 100 名'+'</small><div id="list"></div>'
+ main.innerHTML=head+'<small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+won(mine)+' · 我的负局 '+lost(mine)+' · 前 100 名'+'</small><div id="list"></div>'
  const list=$('list')
  rows.slice(0,100).forEach(([id,points],i)=>{
    const entry=document.createElement('div')
@@ -1840,32 +2247,19 @@ function ranking(){
    list.appendChild(entry)
  })
 }
-function whackRanking(){
- const name=h=>h===s.handle?'我':(s.aliases[h]||h.slice(0,8))
- const rows=Object.entries(s.whacks||{}).filter(([k,n])=>k.length===24&&Number.isInteger(n)&&n>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
- main.innerHTML=row('‹','狂扁小朋友',-10,'返回')+'<small>'+(s.online?'已连接':'本地缓存')+' · 谁打了谁的宠物 · 次数越多越靠前 · 前 100 名</small><div id="list"></div>'
- const list=$('list')
- rows.slice(0,100).forEach(([k,n],i)=>{
-   const entry=document.createElement('div')
-   entry.className='score'
-   entry.textContent=(i+1)+'　'+name(k.slice(0,12))+' 狂扁 '+name(k.slice(12))+' 的宠物　　'+n+' 次'
-   list.appendChild(entry)
- })
-}
 function markOutfit(){
  document.querySelectorAll('.closet button').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===s.wear)))
 }
 function socialPage(id){
  section=id
- if(id===-10){ranking();return}
- if(id===-14){whackRanking();return}
+ if(id===-10||id===-14){section=-10;ranking(id===-14?1:rankTab);return}
  if(id===-11){
  main.innerHTML=row('‹','找好友',-6,'返回')+'<h4>我的宠物 ID</h4><div class="row"><input readonly id="mine"><button class="save" onclick="send(202)">复制</button></div><small>仅分享给可信好友。持有 ID 的人可在你在线时邀请分身，看到昵称、形象与装扮。</small>'+row('◎','允许好友邀请',203,s.enabled?'已开启':'已关闭')+'<hr><h4>邀请好友的宠物</h4><div class="row"><input id="friend" maxlength="20" placeholder="粘贴好友 ID"><button class="save" id="invite">邀请</button></div><small id="notice"></small>'
  $('mine').value=s.id
  $('invite').onclick=()=>send(204,$('friend').value)
  notice(s.online?'已连接 · 对方需要在线':'正在连接中转…')
  if(s.guest){
-   main.insertAdjacentHTML('beforeend','<h4 id="visiting"></h4>'+row('♡','一起聊天',205)+row('☆','友好切磋',206)+row('↗','送好友回家',207)+'<small>点击屏幕上的好友宠物，可以痛扁它并记入「狂扁小朋友」榜。</small>')
+   main.insertAdjacentHTML('beforeend','<h4 id="visiting"></h4>'+row('♡','一起聊天',205)+row('☆','友好切磋',206)+row('↗','送好友回家',207)+'<small>左键点击好友宠物查看金币与好感值，连点或右键可痛扁它并记入「狂扁小朋友」榜；右键还能踢它回家。</small>')
    $('visiting').textContent=s.guest+' 正在做客'
  }
  return
@@ -1906,12 +2300,16 @@ function render(){
    main.innerHTML='<div class="tile"><div class="row">♡ 亲密度 <strong>'+s.bond+'</strong><em>'+s.kind+'型</em></div><div class="meter"><div style="width:'+Math.min(100,s.bond*100/s.thresholds[3])+'%"></div></div><small>'+hint+'</small></div>'+
    '<h4>成长模式</h4>'+row('♡','自动成长',15,s.auto?'✓':'')+
    '<hr><h4>手动选择 · 暂停自动切换</h4>'+s.types.map((t,j)=>row('◇',t+'型',10+j,!s.auto&&s.kind===t?'✓':'')).join('')+
-   '<hr><small>'+(s.pup?'逗狗':s.milk?'逗鼠':'逗猫')+' +1　猫条 +5　鲜花 +10</small><hr>'+row('✧','沙包反击名单',-13,'管理  ›')
+   '<hr><small>'+(s.frog?'逗蛙':s.pup?'逗狗':s.milk?'逗鼠':'逗猫')+' +1　猫条 +5　鲜花 +10</small><hr>'+row('✧','沙包反击名单',-13,'管理  ›')
    return
  }
  if(!s.menu){
  main.innerHTML='<form class="row"><input id="edit" aria-label="猫咪名字"><button class="save">保存</button></form><h4>今日记录</h4><div class="row">'+['上厕所 +5','喝水 +2'].map((t,i)=>'<div class="tile"><div class="row">'+t+'<button aria-label="'+t+'加一次" class="plus" onclick="send('+(90+i)+')">+</button></div><b id="c'+i+'"></b></div>').join('')+'</div>'
  main.insertAdjacentHTML('beforeend','<section class="wallet"><div class="row">金币账户 <strong id="balance"></strong><small>每工作 1 分钟 +1</small></div><div class="shop">'+['取币逗猫','送鲜花','喂猫条'].map((label,i)=>'<button onclick="send('+(93+i)+')">'+label+'<span>◉ '+s.prices[i]+'</span></button>').join('')+'</div><div id="receipt">'+(s.nap?'猫咪睡着了，醒来再玩吧':'金币可跨天积攒')+'</div></section>')
+ if(s.frog){
+   $('edit').setAttribute('aria-label','奶蛙名字')
+   document.querySelector('.shop button').firstChild.textContent='取币逗蛙'
+ }
  if(s.pup){
    $('edit').setAttribute('aria-label','大耳狗名字')
    document.querySelector('.shop button').firstChild.textContent='取币逗狗'
@@ -1925,7 +2323,7 @@ function render(){
  }else{
  main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>连续工作<strong id="session"></strong></div><div>距下班<strong id="offIn"></strong></div></div>'+
  row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
- '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':s.pup?'大耳狗':s.milk?'奶茶鼠':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
+ '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':s.frog?'奶蛙':s.pup?'大耳狗':s.milk?'奶茶鼠':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
  '<hr>'+s.labels.map((t,i)=>row(['✧','♧','◉'][i],t+'提醒',-3-i,s.minutes[i]+' 分钟  ›')).join('')+
  '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('⟳','检查更新',208)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
@@ -1935,13 +2333,13 @@ function selectItem(id){
  if(id<=-10)return socialPage(id)
  if(id===-9){
    const avatar=document.querySelector('header svg').outerHTML
-   main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫','薪资猫','奶茶鼠','大耳狗'].map((name,i)=>{
-     const chosen=(s.pup?4:s.milk?3:s.salary?2:Number(s.ink))===i
-     return '<button class="'+(['soft','ink','payPick','milkPick','pupPick'][i])+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
+   main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫','薪资猫','奶茶鼠','大耳狗','奶蛙'].map((name,i)=>{
+     const chosen=(s.frog?5:s.pup?4:s.milk?3:s.salary?2:Number(s.ink))===i
+     return '<button class="'+(['soft','ink','payPick','milkPick','pupPick','frogPick'][i])+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
    }).join('')+'</div><small>形象和卡片配色会一起切换</small>'
    return
  }
- if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
+ if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup||s.frog)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
  if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+row('☆','工作受气包',21,'沙包 / 布偶')+row('💥','让人暴躁的工单',24,'联网')+'</section>';return}
  if(id===-6)return render()
  if(id>=0)return send(id)
@@ -2135,7 +2533,8 @@ func behave(){
             js("peekGesture(1)")
             return
         }
-        nextGesture=now+[10,24,21,12,32][personality]+Double.random(in:0...6)
+        let intervals:[Double]=frog ? [8,18,16,10,24] : [10,24,21,12,32]
+        nextGesture=now+intervals[personality]+Double.random(in:0...6)
         let id=idleFace(previousGesture)
         previousGesture=id
         hide=0
@@ -2363,6 +2762,7 @@ func shieldHash(_ value:String)->String {
 struct Visitor:Codable {
     let name:String
     let salary:Bool?
+    let frog:Bool?
     let pup:Bool?
     let milk:Bool?
     let ink:Bool
@@ -2371,6 +2771,13 @@ struct Visitor:Codable {
     var appearance:Int {newWear ?? wear}
     let mood:Int
     let nonce:String
+    let balance:Int?
+    let bond:Int?
+}
+struct Complaint:Codable {
+    let handle:String
+    let name:String
+    let count:Int
 }
 
 
@@ -2391,8 +2798,23 @@ func openVisitor(_ text:String,_ code:String)->Visitor? {
     guard let bytes=Data(base64Encoded:text),let box=try? AES.GCM.SealedBox(combined:bytes),
           let data=try? AES.GCM.open(box,using:key),
           let pet=try? JSONDecoder().decode(Visitor.self,from:data),pet.name.count<=12,
-          accessories.indices.contains(pet.appearance),(0...4).contains(pet.mood) else{return nil}
+          accessories.indices.contains(pet.appearance),(0...4).contains(pet.mood),
+          (pet.balance ?? 0)>=0,(pet.balance ?? 0)<=99_999_999,(pet.bond ?? 0)>=0,(pet.bond ?? 0)<=99_999_999 else{return nil}
     return pet
+}
+// A whacked guest tells its own owner through an encrypted one-way note.
+func sealComplaint(_ note:Complaint,_ code:String)->String? {
+    let key=SymmetricKey(data:SHA256.hash(data:Data(("complain."+code).utf8)))
+    return (try? AES.GCM.seal(Data(encoded(note).utf8),using:key))?.combined?.base64EncodedString()
+}
+func openComplaint(_ text:String,_ code:String)->Complaint? {
+    let key=SymmetricKey(data:SHA256.hash(data:Data(("complain."+code).utf8)))
+    guard let bytes=Data(base64Encoded:text),let box=try? AES.GCM.SealedBox(combined:bytes),
+          let data=try? AES.GCM.open(box,using:key),
+          let note=try? JSONDecoder().decode(Complaint.self,from:data),
+          !note.name.isEmpty,note.name.count<=12,(1...999999).contains(note.count),
+          note.handle.count==12,note.handle.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)}) else{return nil}
+    return note
 }
 final class Community {
     var bus:PawRoom?
@@ -2432,6 +2854,11 @@ final class Community {
     }
     func sendWhacks(){
         for (key,n) in whacks where key.count==24 && key.hasPrefix(handle) {post("whack/"+key,"\(n)",keep:true)}
+    }
+    func complain(to id:String,count:Int){
+        guard online,id.range(of:"^[A-F0-9]{20}$",options:.regularExpression) != nil else{return}
+        let note=Complaint(handle:handle,name:petName,count:max(1,min(999999,count)))
+        if let data=sealComplaint(note,id){post("complain/"+digest("find."+id),data)}
     }
     func whack(_ victim:String){
         let target=victim.uppercased()
@@ -2507,15 +2934,23 @@ final class Community {
         case "ask":
             guard enabled,id==digest("find."+petID),UUID(uuidString:value) != nil,Date().timeIntervalSince(previousReply)>0.6 else{return}
             previousReply=Date()
-            let pet=Visitor(name:petName,salary:salary,pup:pup,milk:milk,ink:ink,wear:outfit<=5 ? outfit:0,newWear:outfit>5 ? outfit:nil,mood:personality,nonce:value)
+            let pet=Visitor(name:petName,salary:salary,frog:frog,pup:pup,milk:milk,ink:ink,wear:outfit<=5 ? outfit:0,newWear:outfit>5 ? outfit:nil,mood:personality,nonce:value,balance:wallet.balance,bond:wallet.bond)
             if let data=sealVisitor(pet,petID){post("reply/"+id,data)}
         case "reply":
             guard !pendingID.isEmpty,id==digest("find."+pendingID),let pet=openVisitor(value,pendingID),pet.nonce==nonce else{return}
-            let friendHandle=String(digest("score."+pendingID).prefix(12)).uppercased()
+            let friendID=pendingID
+            let friendHandle=String(digest("score."+friendID).prefix(12)).uppercased()
             aliases[friendHandle]=pet.name
             defaults.set(aliases,forKey:"friendAliases")
             pendingID="";nonce=""
-            profile.card.close();visit.arrive(pet,handle:friendHandle)
+            profile.card.close();visit.arrive(pet,handle:friendHandle,id:friendID)
+        case "complain":
+            guard id==digest("find."+petID),let note=openComplaint(value,petID) else{return}
+            if aliases[note.handle]==nil {aliases[note.handle]=note.name;defaults.set(aliases,forKey:"friendAliases")}
+            let text="主人！\(note.name) 刚才狂扁了我 \(note.count) 下，快替我出气！"
+            interacted()
+            named("say(\(encoded(text)),5500)")
+            refresh()
         default:break
         }
     }
@@ -2539,42 +2974,96 @@ final class Community {
 }
 let community=Community()
 
-final class VisitTouch:NSView {
-    var onDown:(()->Void)?
-    override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
-    override func mouseDown(with event:NSEvent){onDown?()}
+final class GuestInfo {
+    let panel=NSPanel(contentRect:NSMakeRect(0,0,210,96),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+    let box=NSView(frame:NSMakeRect(0,0,210,96))
+    let label=NSTextField(wrappingLabelWithString:"")
+    var hideWork:DispatchWorkItem?
+    init(){
+        panel.isOpaque=false;panel.backgroundColor = .clear;panel.hasShadow=true
+        panel.level = .floating;panel.ignoresMouseEvents=true;panel.hidesOnDeactivate=false
+        panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
+        box.wantsLayer=true
+        box.layer?.cornerRadius=16
+        box.layer?.borderWidth=1
+        label.frame=NSMakeRect(14,10,182,76)
+        label.isSelectable=false;label.drawsBackground=false;label.isBordered=false
+        label.maximumNumberOfLines=4
+        box.addSubview(label)
+        panel.contentView=box
+    }
+    func origin(_ frame:NSRect,_ visible:NSRect)->NSPoint {
+        let x=min(visible.maxX-216,max(visible.minX+6,frame.midX-105))
+        let y=frame.maxY+102<=visible.maxY ? frame.maxY+6 : max(visible.minY+6,frame.minY-102)
+        return NSPoint(x:x,y:y)
+    }
+    func show(_ pet:Visitor,near frame:NSRect,visible:NSRect){
+        let inkStyle=pet.ink,milkStyle=pet.milk ?? false
+        box.layer?.backgroundColor=(inkStyle ? NSColor(calibratedWhite:0.09,alpha:0.96) : milkStyle ? NSColor(calibratedRed:1,green:0.97,blue:0.91,alpha:0.98) : NSColor(calibratedWhite:1,alpha:0.97)).cgColor
+        box.layer?.borderColor=(inkStyle ? NSColor(calibratedWhite:0.35,alpha:1) : milkStyle ? NSColor(calibratedRed:0.57,green:0.36,blue:0.34,alpha:0.55) : NSColor(calibratedRed:0.94,green:0.87,blue:0.9,alpha:1)).cgColor
+        let color:NSColor=inkStyle ? .white : milkStyle ? NSColor(calibratedRed:0.42,green:0.27,blue:0.2,alpha:1) : NSColor(calibratedRed:0.25,green:0.2,blue:0.26,alpha:1)
+        let text=NSMutableAttributedString(string:pet.name+"\n",attributes:[.font:NSFont.systemFont(ofSize:14,weight:.semibold),.foregroundColor:color])
+        let coins=pet.balance.map{String($0)+" 枚"} ?? "未同步"
+        let bond=pet.bond.map{String($0)} ?? "未同步"
+        text.append(NSAttributedString(string:"金币：\(coins)\n好感值：\(bond)",attributes:[.font:NSFont.systemFont(ofSize:12.5,weight:.medium),.foregroundColor:color]))
+        label.attributedStringValue=text
+        panel.setFrameOrigin(origin(frame,visible))
+        panel.orderFrontRegardless()
+        hideWork?.cancel()
+        let work=DispatchWorkItem{[weak self] in self?.panel.orderOut(nil)}
+        hideWork=work
+        DispatchQueue.main.asyncAfter(deadline:.now()+6,execute:work)
+    }
+    func follow(near frame:NSRect,visible:NSRect){guard panel.isVisible else{return};panel.setFrameOrigin(origin(frame,visible))}
+    func close(){hideWork?.cancel();panel.orderOut(nil)}
 }
 
-final class Visit {
+final class VisitTouch:NSView {
+    var onDown:((Double)->Void)?
+    var onRight:(()->Void)?
+    override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
+    override func mouseDown(with event:NSEvent){onDown?(event.timestamp)}
+    override func rightMouseDown(with event:NSEvent){onRight?()}
+}
+
+final class Visit:NSObject {
     let panel=NSPanel(contentRect:NSMakeRect(0,0,224,222),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
     let page=WKWebView()
     let touch=VisitTouch()
+    let info=GuestInfo()
     var guest:Visitor?
     var guestHandle=""
+    var guestID=""
     var hits=0
+    var series=TapSeries()
+    var lastTell=0.0
     var spar=false,turn=0
     var next=0.0
-    init(){
+    override init(){
+        super.init()
         panel.isOpaque=false;panel.backgroundColor = .clear;panel.hasShadow=false
         panel.level = .floating;panel.ignoresMouseEvents=true;panel.hidesOnDeactivate=false
         panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
         page.setValue(false,forKey:"drawsBackground");panel.contentView=page
         touch.frame=page.bounds;touch.autoresizingMask=[.width,.height]
-        touch.onDown={[weak self] in self?.whack()}
+        touch.onDown={[weak self] time in self?.clicked(time)}
+        touch.onRight={[weak self] in self?.menu()}
         page.addSubview(touch)
     }
-    func arrive(_ pet:Visitor,handle:String=""){
+    func arrive(_ pet:Visitor,handle:String="",id:String=""){
         interacted()
-        guest=pet;guestHandle=handle;hits=0;turn=0;spar=false;next=Date.timeIntervalSinceReferenceDate+1
+        info.close()
+        guest=pet;guestHandle=handle;guestID=id;hits=0;turn=0;spar=false;series=TapSeries();lastTell=0
+        next=Date.timeIntervalSinceReferenceDate+1
         panel.ignoresMouseEvents=true
         if mini {toggleMini()}
         hide=0;peek=false
         target=bounded(cloudPawWindow.frame.origin)
-        let html=themed(petHTML,style:pet.ink,pay:pet.salary ?? false,milkMouse:pet.milk ?? false,puppy:pet.pup ?? false,wear:pet.appearance)
+        let html=themed(petHTML,style:pet.ink,pay:pet.salary ?? false,milkMouse:pet.milk ?? false,puppy:pet.pup ?? false,amphibian:pet.frog ?? false,wear:pet.appearance)
         page.loadHTMLString(html,baseURL:nil)
         place()
     }
-    func leave(){guest=nil;guestHandle="";hits=0;panel.ignoresMouseEvents=true;panel.orderOut(nil);nextAction=Date.timeIntervalSinceReferenceDate+2}
+    func leave(){info.close();guest=nil;guestHandle="";guestID="";hits=0;panel.ignoresMouseEvents=true;panel.orderOut(nil);nextAction=Date.timeIntervalSinceReferenceDate+2}
     func track(){
         guard guest != nil,panel.isVisible else{panel.ignoresMouseEvents=true;return}
         let p=panel.mouseLocationOutsideOfEventStream
@@ -2583,24 +3072,57 @@ final class Visit {
             self.panel.ignoresMouseEvents = value as? Bool != true
         }
     }
+    func clicked(_ time:Double){
+        guard guest != nil,panel.isVisible else{return}
+        if series.tap(time)==1 {showInfo()} else {whack()}
+    }
+    func showInfo(){
+        guard let pet=guest,panel.isVisible,let f=panel.screen?.visibleFrame else{return}
+        info.show(pet,near:panel.frame,visible:f)
+    }
+    func menu(){
+        guard guest != nil,panel.isVisible else{return}
+        let m=NSMenu();m.autoenablesItems=false
+        let entries:[(String,Selector)]=[("查看金币与好感值",#selector(menuInfo)),("痛扁一顿",#selector(menuBeat)),("踢走，让 TA 回家",#selector(menuKick))]
+        for (title,action) in entries {
+            let item=NSMenuItem(title:title,action:action,keyEquivalent:"")
+            item.target=self;m.addItem(item)
+            if title=="痛扁一顿"{m.addItem(.separator())}
+        }
+        m.popUp(positioning:nil,at:NSEvent.mouseLocation,in:nil)
+    }
+    @objc func menuInfo(){showInfo()}
+    @objc func menuBeat(){whack()}
+    @objc func menuKick(){kick()}
+    func kick(){
+        guard let pet=guest,panel.isVisible else{return}
+        interacted()
+        let text="把 \(pet.name) 踢回家啦～"
+        leave()
+        named("say(\(encoded(text)),2400)")
+    }
     func whack(){
         guard let pet=guest,panel.isVisible else{return}
         interacted()
+        info.close()
         hits+=1
         let dir=panel.frame.midX>cloudPawWindow.frame.midX ? 1:-1
-        let lines=["哎哟！别打头……","痛痛痛！我错了！","轻一点啦！","呜……我只是来做客的！","再打我要告状了！"]
+        let lines=["哎哟！别打头……","痛痛痛！我错了！","呜……我要告诉主人听！","轻一点啦！","主人救命，我被狂扁了！"]
         let line=lines[(hits-1)%lines.count]
         page.evaluateJavaScript("knockFace(true,\(dir));if(!isPup())expression(8);(function(){const old=window.petName;window.petName=\(encoded(pet.name));say(\(encoded(line)),1500);window.petName=old})()",completionHandler:nil)
         community.whack(guestHandle)
-        next=Date.timeIntervalSinceReferenceDate+1.3
+        let now=Date.timeIntervalSinceReferenceDate
+        if hits==1 || now-lastTell>=1.2 {lastTell=now;community.complain(to:guestID,count:hits)}
+        next=now+1.3
     }
     func place(){
         guard guest != nil else{return}
-        guard !mini,let f=cloudPawWindow.screen?.visibleFrame else{panel.orderOut(nil);return}
+        guard !mini,let f=cloudPawWindow.screen?.visibleFrame else{info.close();panel.orderOut(nil);return}
         let p=cloudPawWindow.frame
         let x=p.midX+(p.midX>f.midX ? -155:155)
         panel.setFrameOrigin(NSPoint(x:x-112,y:max(f.minY,min(f.maxY-222,p.minY))))
         if !panel.isVisible {panel.orderFrontRegardless()}
+        info.follow(near:panel.frame,visible:f)
     }
     func play(_ now:Double){
         guard let pet=guest,now>=next,!napping,now>=emoteUntil,now>=loafUntil else{return}
@@ -3262,7 +3784,7 @@ final class GlassEffect {
         let impact=NSPoint(x:panel.frame.midX+CGFloat(dir)*31,y:target.y+66)
         overlay.setFrameOrigin(NSPoint(x:impact.x-420,y:impact.y-340))
         overlay.orderFrontRegardless()
-        page.evaluateJavaScript("playGlass(\(smash),\(dir),\(ink),\(milk),\(salary),\(pup))",completionHandler:nil)
+        page.evaluateJavaScript("playGlass(\(smash),\(dir),\(ink),\(milk),\(salary),\(pup),\(frog))",completionHandler:nil)
         js("act('idle',1);knockFace(\(smash),\(dir))")
         let work=DispatchWorkItem{[weak self] in self?.overlay.orderOut(nil)}
         cleanup=work
@@ -3306,20 +3828,20 @@ function fracture(){
  })
  return lines
 }
-function paw(x,y,size,angle,ink,milk,salary,pup){
+function paw(x,y,size,angle,ink,milk,salary,pup,frog){
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size)
- ctx.lineWidth=2;ctx.strokeStyle=pup?'#779fd3':salary?'#523629':milk?'#915c57':'#28202a';ctx.fillStyle='white'
+ ctx.lineWidth=2;ctx.strokeStyle=frog?'#835620':pup?'#779fd3':salary?'#523629':milk?'#915c57':'#28202a';ctx.fillStyle='white'
  ctx.beginPath();ctx.moveTo(-13,21);ctx.bezierCurveTo(-14,11,-24,5,-18,-5)
  ctx.quadraticCurveTo(-15,-12,-10,-9);ctx.bezierCurveTo(-12,-23,-2,-23,0,-15)
  ctx.bezierCurveTo(5,-24,14,-19,11,-10);ctx.bezierCurveTo(22,-14,23,4,15,10)
  ctx.quadraticCurveTo(14,24,8,24);ctx.quadraticCurveTo(-6,27,-13,21);ctx.fill();ctx.stroke()
- ctx.fillStyle=pup?'#cbe9ff':salary?'#ff9390':milk?'#ffc0cd':ink?'#333':'#ff90a9'
+ ctx.fillStyle=frog?'#ffd250':pup?'#cbe9ff':salary?'#ff9390':milk?'#ffc0cd':ink?'#333':'#ff90a9'
  for(const [x,y,r] of [[-13,-2,3],[-5,-11,3.4],[6,-11,3.4],[14,-2,3],[0,6,7]]){
    ctx.beginPath();ctx.ellipse(x,y,r,r*.94,0,0,tau);ctx.fill()
  }
  ctx.restore()
 }
-function playGlass(smash,dir,ink,milk,salary,pup){
+function playGlass(smash,dir,ink,milk,salary,pup,frog){
  stopGlass()
  const start=performance.now(),hits=smash?[850]:[500,1030,1560],lines=smash?fracture():[]
  const chips=Array.from({length:25},()=>[rand(-215,215),rand(-300,25),rand(2,8)])
@@ -3357,7 +3879,7 @@ function playGlass(smash,dir,ink,milk,salary,pup){
    ctx.restore()
    const phase=smash?clamp(1-Math.abs(t-850)/260):Math.max(0,...hits.map(h=>1-Math.abs(t-h)/230))
    const f=clamp(t/300)*clamp((hits[hits.length-1]+500-t)/330)
-   if(f>0)paw(-dir*10*(1-phase),12+22*(1-f)-phase*12,f*(.65+phase*(smash?.79:.38)),dir*(.35-.24*phase),ink,milk,salary,pup)
+   if(f>0)paw(-dir*10*(1-phase),12+22*(1-f)-phase*12,f*(.65+phase*(smash?.79:.38)),dir*(.35-.24*phase),ink,milk,salary,pup,frog)
    if(t<(smash?4400:2350))raf=requestAnimationFrame(draw)
    else stopGlass()
  }
@@ -3395,7 +3917,7 @@ final class Actions:NSObject, NSMenuDelegate {
             }
         }
         group("表情与动作",[("轻敲屏幕",22),("敲碎屏幕",23)]+(milk ? [] : [("摊成一团",5)])+emotes.indices.map{(emotes[$0],(emoteIDs[$0]>100 ? 400:100)+emoteIDs[$0])})
-        group("形象",[(ink || salary || milk || pup ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72),(milk ? "✓ 奶茶鼠":"奶茶鼠",73),(pup ? "✓ 大耳狗":"大耳狗",74)])
+        group("形象",[(ink || salary || milk || pup || frog ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72),(milk ? "✓ 奶茶鼠":"奶茶鼠",73),(pup ? "✓ 大耳狗":"大耳狗",74),(frog ? "✓ 奶蛙":"奶蛙",75)])
         group("小游戏",[("五子棋",20),("工作受气包",21),("让人暴躁的工单",24)])
 
         for i in keys.indices {
@@ -3430,8 +3952,10 @@ final class Actions:NSObject, NSMenuDelegate {
             js("act('flat',8000)")
         case 4: beginNap()
         case 100...200: performEmote(id-100)
-        case 501...524: performEmote(id-400)
-        case 70...74:
+        case 501...560: performEmote(id-400)
+        case 70...75:
+            frog=id==75
+            defaults.set(frog,forKey:"milkFrog")
             pup=id==74
             defaults.set(pup,forKey:"cloudPup")
             milk=id==73
@@ -3441,15 +3965,17 @@ final class Actions:NSObject, NSMenuDelegate {
             defaults.set(salary,forKey:"salaryCat")
             ink=id==71
             defaults.set(ink,forKey:"inkCat")
-            let apply="document.documentElement.classList.toggle('ink',\(ink));document.documentElement.classList.toggle('salary',\(salary));document.documentElement.classList.toggle('milk',\(milk));document.documentElement.classList.toggle('pup',\(pup))"
+            let apply="document.documentElement.classList.toggle('ink',\(ink));document.documentElement.classList.toggle('salary',\(salary));document.documentElement.classList.toggle('milk',\(milk));document.documentElement.classList.toggle('pup',\(pup));document.documentElement.classList.toggle('frog',\(frog))"
             js(apply+";if(mode==='mood'||(isMilk()&&mode==='flat'))act('idle',1)")
             if salary && !napping && !mini {performEmote(43)}
+            if frog && !napping && !mini {performEmote(125)}
             if pup && !napping && !mini {performEmote(101)}
             if milk && !napping && !mini {performEmote(53)}
             profile.view.evaluateJavaScript(apply,completionHandler:nil)
             fiveWindow.page.evaluateJavaScript(apply,completionHandler:nil)
             breakWindow.page.evaluateJavaScript(apply,completionHandler:nil)
             tickets.page.evaluateJavaScript(apply,completionHandler:nil)
+            display()
             break
         case 22,23: glass.play(id==23)
         case 24: tickets.show()
@@ -3548,7 +4074,7 @@ final class Touch:NSView {
             follow = false
             defaults.set(false,forKey:"follow")
             // The tuft at SVG (112, 52) maps to (112, 107) in the flipped panel.
-            let origin=pup ? NSPoint(x:p.x-112,y:p.y-94) : (salary || milk) ? NSPoint(x:p.x-112,y:p.y-107) : NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y)
+            let origin=frog ? NSPoint(x:p.x-112,y:p.y-108) : pup ? NSPoint(x:p.x-112,y:p.y-94) : (salary || milk) ? NSPoint(x:p.x-112,y:p.y-107) : NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y)
             home=bounded(origin);target=home
             cloudPawWindow.setFrameOrigin(home);peek=false;hide=0;pulling=true
         }
