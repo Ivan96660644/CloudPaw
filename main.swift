@@ -5,6 +5,40 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
+let releaseVersion = "1.1.0"
+let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
+var checkingRelease=false
+func checkRelease(manual:Bool) {
+    let now=Date().timeIntervalSince1970
+    guard !checkingRelease, manual || now-defaults.double(forKey:"lastReleaseCheck")>=86400 else{return}
+    checkingRelease=true
+    let url=URL(string:"https://api.github.com/repos/Ivan96660644/CloudPaw/releases/latest")!
+    var request=URLRequest(url:url,timeoutInterval:12)
+    request.setValue("CloudPaw/"+releaseVersion,forHTTPHeaderField:"User-Agent")
+    URLSession.shared.dataTask(with:request){ data,response,_ in
+        DispatchQueue.main.async {
+            checkingRelease=false
+            var message="暂时无法检查更新"
+            var download=true
+            if (response as? HTTPURLResponse)?.statusCode==200,let data,
+               let obj=try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+               let tag=obj["tag_name"] as? String,
+               tag.range(of:#"^v[0-9]+\.[0-9]+\.[0-9]+$"#,options:.regularExpression) != nil {
+                defaults.set(now,forKey:"lastReleaseCheck")
+                download=releaseVersion.compare(String(tag.dropFirst()),options:.numeric) == .orderedAscending
+                message=download ? "CloudPaw "+tag+" 可以下载了" : "已是最新版本"
+            } else if !manual {return}
+            if !manual && !download {return}
+            let alert=NSAlert()
+            alert.messageText=message
+            alert.informativeText="当前版本 v"+releaseVersion
+            if download {alert.addButton(withTitle:"前往 GitHub")}
+            alert.addButton(withTitle:download ? "稍后":"好")
+            if alert.runModal() == .alertFirstButtonReturn && download {NSWorkspace.shared.open(releasesPage)}
+        }
+    }.resume()
+}
+
 defaults.register(defaults:["minutes":45,"follow":true])
 let cloudPawWindow = NSPanel(contentRect:NSMakeRect(0,0,224,222),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
 cloudPawWindow.isOpaque = false
@@ -16,8 +50,12 @@ cloudPawWindow.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
 let web = WKWebView(frame:cloudPawWindow.contentView!.bounds)
 web.setValue(false,forKey:"drawsBackground")
 cloudPawWindow.contentView!.addSubview(web)
+var outfit=defaults.integer(forKey:"accessory")
 var ink=defaults.bool(forKey:"inkCat")
 let inkCSS=#"""
+#gear>*{display:none}
+[data-wear="1"] #gear>:nth-child(1),[data-wear="2"] #gear>:nth-child(2),[data-wear="3"] #gear>:nth-child(3),[data-wear="4"] #gear>:nth-child(4),[data-wear="5"] #gear>:nth-child(5){display:inline}
+.ink #gear *{fill:white;stroke:#111}
 .pen{display:none}
 .ink .pen{display:inline}
 .ink .jelly{display:none}
@@ -33,8 +71,8 @@ let inkCSS=#"""
 .ink #closed,.ink #mouth{stroke:#111;stroke-width:4.6}
 .ink #symbol{filter:grayscale(1)}
 """#
-func themed(_ html:String)->String{
-    "<!doctype html><html class=\"\(ink ? "ink":"")\"><head><style>"+inkCSS+"</style>"+html
+func themed(_ html:String,style:Bool=ink,wear:Int=outfit)->String{
+    "<!doctype html><html data-wear=\"\(wear)\" class=\"\(style ? "ink":"")\"><head><style>"+inkCSS+"</style>"+html
 }
 let petHTML=#"""
 <meta charset="utf-8"><style>
@@ -59,10 +97,8 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 .shut #eyes{transform:scaleY(.05)}
 .sleep #pose{transform:scale(1.035,.88)}
 #loaf,.flat #pose{display:none}
-.flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline;animation:settle .58s ease-out,doze 4s .58s ease-in-out infinite}
-@keyframes settle{0%{transform:scale(.76,1.55)}55%{transform:scale(1.09,.84)}80%{transform:scale(.97,1.08)}100%{transform:none}}
-.stretch #pose{transform:scale(.91,1.12)}
-.stretch #paws{transform:scale(1.45,1) translateY(8px)}
+.flat:not(.pull):not(.nap):not(.mini) #loaf{display:inline}
+#softFace{transition:none;transform-origin:112px 144px}
 .rub #paws{animation:rub .65s infinite alternate}
 @keyframes rub{from{transform:translateY(-47px) scaleX(.7)}to{transform:translateY(-58px) scaleX(.56)}}
 .tilt #pose{transform:rotate(9deg)}
@@ -120,6 +156,13 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 @keyframes beat{0%,32%,87%,100%{opacity:0;transform:translateY(15px) scale(.4)}45%,63%{opacity:1;transform:scale(1.12)}53%,75%{opacity:1;transform:translateY(-6px) scale(.92)}}
 .ask #asking{animation:appear .2s ease-out}
 @keyframes appear{from{opacity:0}}
+.holding #reach{animation:none;transform:translate(var(--hx,0px),var(--hy,0px)) rotate(var(--turn,0deg));transition:transform .14s ease-out}
+.holding #beans{animation:squeeze var(--grip,1.35s) ease-in-out infinite}
+.holding #beans ellipse{transform-box:fill-box;transform-origin:center;animation:curl var(--grip,1.35s) ease-in-out infinite}
+.holding #tinyHeart{animation:pulse var(--grip,1.35s) ease-in-out infinite}
+@keyframes squeeze{0%,100%{transform:scale(.96,.93)}45%{transform:translateY(4px) scale(.84,.77)}}
+@keyframes curl{45%{transform:translateY(7px) scale(1.12,.88)}}
+@keyframes pulse{45%{transform:translateY(-7px) scale(1.24)}}
 #features{stroke-linecap:round;stroke-linejoin:round}
 .mood #pose,.mood #features{animation:nod .55s ease-out}
 @keyframes nod{40%{transform:rotate(-4deg) scale(1.02,.96)}}
@@ -132,9 +175,11 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <path class="skin" fill="white" stroke="#171518" stroke-width="4" d="M112 195 C61 195 42 183 45 154 Q41 134 54 121 Q58 101 78 96 Q92 84 112 88 Q133 84 146 96 Q166 101 170 121 Q183 134 179 154 C182 183 163 195 112 195Z"/>
 <path fill="none" stroke="#171518" stroke-width="4.5" stroke-linecap="round" d="M77 151q9 8 18 0M129 151q9 8 18 0"/>
 </g><g id="loaf">
-<path class="skin" fill="white" stroke="#171518" stroke-width="4" stroke-linejoin="round" d="M32 173 Q34 153 53 143 L59 125 Q61 121 66 124 L81 132 Q112 124 143 132 L158 124 Q163 121 165 125 L171 143 Q190 153 192 173 C196 194 159 195 112 195 S28 194 32 173Z"/>
-<g fill="#ffb0bf"><ellipse cx="61" cy="173" rx="12" ry="5"/><ellipse cx="163" cy="173" rx="12" ry="5"/></g>
-<path stroke="#171518" stroke-width="4" stroke-linecap="round" fill="none" d="M70 162q9 6 18 0 M136 162q9 6 18 0 M102 170q5 8 10 0q5 8 10 0"/>
+<path id="puddle" class="skin" fill="white" stroke="#201a21" stroke-width="4" stroke-linejoin="round"/>
+<g id="softFace">
+<g fill="#ffb0bf"><ellipse cx="64" cy="152" rx="11" ry="5"/><ellipse cx="160" cy="152" rx="11" ry="5"/></g>
+<path stroke="#171518" stroke-width="4" stroke-linecap="round" fill="none" d="M74 135q9 5 18 0 M132 135q9 5 18 0 M102 146q5 8 10 0q5 8 10 0"/>
+</g>
 </g><defs><clipPath id="ledge"><rect width="224" height="196" rx="6"/></clipPath></defs>
 <g id="asking" stroke="#29212a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
 <g clip-path="url(#ledge)">
@@ -168,7 +213,14 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <g stroke="#171518" stroke-width="3.5" stroke-linecap="round" fill="none">
 <path id="closed" d="M76 135q7 7 14 0M134 135q7 7 14 0"/>
 <path id="mouth" d="M101 144c0 9 11 9 11 0c0 9 11 9 11 0"/>
-<ellipse id="open" cx="112" cy="157" rx="9" ry="13" fill="#ff96aa"/></g></g></g>
+<ellipse id="open" cx="112" cy="157" rx="9" ry="13" fill="#ff96aa"/></g></g><g id="gear" stroke="#302335" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+<g fill="#ff779c"><path d="M147 86Q110 48 119 98Q126 108 147 91Q178 111 175 86Q173 63 147 86Z"/><circle cx="147" cy="88" r="7" fill="#ffda80"/></g>
+<path fill="#ffda63" d="M84 88L77 57L98 70L112 46L127 70L147 57L140 88Z"/>
+<g fill="white"><path d="M145 75C139 52 165 52 160 75C181 60 190 87 165 88C184 105 157 116 153 95C137 118 120 95 140 86C114 82 130 60 145 75Z"/><circle fill="#ffcf54" cx="152" cy="83" r="10"/></g>
+<g fill="#9cddf6"><path d="M121 88Q140 66 156 84L170 75V99L156 90Q140 107 121 88Z"/><circle cx="134" cy="86" r="2"/></g>
+<g fill="#9ed486"><path d="M112 82V62Q83 72 84 46Q107 42 112 62Q122 33 145 46Q139 68 112 62"/></g>
+</g>
+</g>
 <g id="paws"><use href="#paw" x="70" y="194"/><use href="#paw" x="154" y="194"/></g>
 </g></g><g id="features" fill="none" stroke="#241c23" stroke-width="4"><path id="look"/><path id="lip"/><path id="extra"/></g></g><path id="heart" d="M112 78 C70 51 106 41 112 57 C118 41 154 51 112 78"/></g><g id="coin" stroke="#754414" stroke-width="1.5"><circle class="skin" r="12" fill="#ffca46"/><circle r="9" fill="none" stroke="#fff2ac"/><path fill="#fff6d2" d="M0-7L2-2L6 0L2 2L0 7L-2 2L-6 0L-2-2Z"/></g>
 <g id="flower" stroke-linecap="round" stroke-width="2" stroke="#493341"><path d="M145 201l14-36" stroke="#457856" stroke-width="3"/><path fill="#90cc8f" d="M151 186q-18 0-14-12q11 1 14 12M150 191q8-16 18-9q-5 11-18 9"/>
@@ -179,9 +231,12 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
 <script>
 const el=id=>document.getElementById(id), classes=document.body.classList
 let until=0,blink=0,next=0,timer,mode=''
-function gift(i){
+function gift(i,p){
  act(['tease','bouquet','treat'][i],i===0?8000:3500)
- say(['移动鼠标，逗我玩吧～','花香香的，谢谢你 ♡','啊呜，好吃！'][i],2500)
+ const style=traits[p]
+ say(style.gifts[i],2500)
+ const poses=[['rotate(-6deg)','rotate(6deg)'],['scale(.96,.91)','rotate(-4deg)'],['scaleY(.91)','scaleY(.96)'],['translateX(5px)','rotate(7deg)'],['skewX(5deg)','rotate(-3deg)']][p]
+ el('bounce').animate(['none',...poses,'none'].map(transform=>({transform,easing:'ease-in-out'})),style.speed)
 }
 function record(i){
  let b=el('bounce'),symbol=el('symbol')
@@ -194,7 +249,47 @@ function record(i){
  say(i?'咕噜咕噜～':'快去快回～',1050)
 }
 function say(msg,ms=5000){msg=(window.petName||'小云')+'：'+msg;clearTimeout(timer);el('note').firstChild.textContent=msg;el('note').style.opacity=1;timer=setTimeout(()=>el('note').style.opacity=0,ms)}
-function act(m,ms){classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms}
+function holdPaw(p=0){
+ el('reach').style.setProperty('--grip',traits[p].grip+'s')
+ act('ask',6000)
+ until=Infinity
+ classes.add('holding')
+ movePaw(0,0)
+}
+function movePaw(x,y){
+ const style=el('reach').style
+ style.setProperty('--hx',22*Math.tanh(x/30)+'px')
+ style.setProperty('--hy',-14*Math.tanh(y/25)+'px')
+ style.setProperty('--turn',12*Math.tanh(x/25)+'deg')
+}
+function releasePaw(p,seconds){
+ classes.remove('holding')
+ if(seconds<.32){pet(p,true);return}
+ const reply=['拉钩！再玩一次吧～','手心暖暖的…','再握一小会儿嘛','握住你啦 ♡','嗯，允许再握一次']
+ expression(seconds>=1.5?traits[p].hold:[21,23,26,27,30][p])
+ say(reply[p],2600)
+}
+// Matching cubic segments let the cheeks spread after the ears sink.
+const roundHead='M112 83 C103 83 94 84 87 85 C76 78 63 64 59 70 C54 79 51 99 51 111 C41 122 37 139 39 152 C40 166 49 177 62 183 C74 191 95 195 112 195 C132 195 151 190 162 183 C178 173 183 162 185 152 C187 138 182 122 173 111 C173 96 170 80 165 70 C160 65 148 78 136 85 C127 83 120 83 112 83Z'
+const pool='M112 158 C98 158 85 158 71 162 C62 161 54 149 49 154 C46 158 47 165 39 169 C32 173 11 174 10 185 C9 196 36 193 50 194 C66 194 76 202 112 198 C136 195 148 203 174 195 C192 193 216 198 214 185 C213 177 188 173 179 168 C173 165 174 151 167 153 C160 155 158 163 148 161 C136 159 122 158 112 158Z'
+const coords=d=>d.match(/\d+/g).map(Number),fromHead=coords(roundHead),toPool=coords(pool)
+let meltingAt=0
+function melt(now){
+ const age=now-meltingAt
+ const ease=v=>v*v*(3-2*v)
+ const sink=ease(Math.min(1,Math.max(0,age/1050),(Math.max(0,until-now))/720))
+ const ripple=Math.sin(age/490)*sink
+ let i=0
+ const outline=roundHead.replace(/\d+/g,()=>{
+   const k=i++,vertical=k%2
+   const f=vertical?sink:Math.pow(sink,1.6)
+   const wave=vertical ? (toPool[k]<177?1.6:0) : (toPool[k]-112)*.029
+   return (fromHead[k]+(toPool[k]-fromHead[k])*f+wave*ripple).toFixed(2)
+ })
+ el('puddle').setAttribute('d',outline)
+ el('softFace').style.transform='translateY('+(35*sink+ripple)+'px) scale(1,'+(1-.38*sink)+')'
+}
+function act(m,ms){if(classes.contains('holding'))return;classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
 function jig(){
  let b=el('bounce');b.getAnimations().forEach(a=>a.cancel())
  b.animate((['none','scale(1.13,.81) rotate(-5deg)','scale(.91,1.1) rotate(4deg)','scale(1.04,.96)','none']).map(transform=>({transform,easing:'ease-in-out'})),640)
@@ -219,8 +314,58 @@ const faces=[
  ['M73 134h17M134 134h17',smile,'M82 161h52v23H82ZM134 166q25 0 0 14','#feddb2'],
  [up,grin,'M77 160h70v34H77ZM77 160l35 20 35-20','#ffdfeb'],
  [dots,grin,'M51 168h122v30H51ZM51 168l-13 14h62l12-14 12 14h62l-13-14','#efc69b'],
- ['M74 135h16M134 135h16',smile,'M112 182C81 159 81 195 112 182C143 159 143 195 112 182','white']
+ ['M74 135h16M134 135h16',smile,'M112 182C81 159 81 195 112 182C143 159 143 195 112 182','white'] ,
+ ['M73 136q10-16 19 0M141 130v6',grin,'M166 92l4 9 9 3-9 4-4 10-4-10-9-4 9-3Z','#ffe37a'],
+ [up,'M101 145q11 31 22 0Z','M57 105v-17l18-5v16M57 105a5 4 0 1 1-2-3M75 99a5 4 0 1 1-2-3','#ffb8ce'],
+ ['M73 132q9 10 18 0M133 132q9 10 18 0',smile,'M57 148l-4 8M65 148l-4 8M161 148l-4 8M169 148l-4 8'],
+ ['M75 133h7M134 132q8-9 16 0','M107 150q5 4 10 0','M56 164q19-17 29 4M139 168q12-20 29-4','white'],
+ ['M72 134h20M132 134h20','M105 151a7 8 0 1 0 14 0a7 8 0 1 0-14 0','M142 107h13l-13 12h13M158 86h16l-16 14h16'],
+ ['M75 131q8 9 16 0M133 131q8 9 16 0',smile,'M124 150q14-22 23-9q7 18-23 9Z','#d8edff'],
+ [up,kiss,'M112 111C80 93 102 81 112 95C124 79 144 94 112 111Z','#ff94ae'],
+ ['M79 135v-5M139 135v-5',smile,'M58 165q20-25 28 1q-4 17-28-1M166 165q-20-25-28 1q4 17 28-1','white'],
+ ['M71 128l20 3M133 131l20-3','M105 150h14','M84 132v4M146 132v4'],
+ ['M73 130h18M133 130h18','M103 149q11 6 18-3','M79 132v5M139 132v5'],
+ [up,grin,'M49 105l-9-12M58 97l-3-15M172 103l11-13M164 95l3-15','#ffcf58'],
+ ['M89 128v6M147 128v6','M108 148q6-9 12 0','M162 87C131 52 126 110 162 87C195 53 197 110 162 87M162 80v15','#e3bcff'],
+ ['M73 134q8 9 18 0M133 134q8 9 18 0',smile,'M56 165q-5-24 15-18l18 13q5 18-16 17ZM168 165q5-24-15-18l-18 13q-5 18 16 17Z','white'],
+ ['M73 128l15 5-15 6M151 128l-15 5 15 6','M102 151q5-6 10 0t10 0','M161 100q-18 25 0 25q17 0 0-25Z','#ade6ff'],
+ ['M70 134h22M132 134q9 6 19 0','M107 151q6 4 11-1','M80 135v4M150 112h12l-11 10h12','none'],
+ ['M74 133q9 8 18 0M132 133q9 8 18 0',smile,'M144 78q-7 26 21 24q-26 22-34-2q-3-14 13-22Z','#ffda76'],
+ ['',kiss,'M82 145C48 120 78 115 82 127C91 111 113 124 82 145ZM142 145C108 120 138 115 142 127C151 111 173 124 142 145Z','#ff829f'],
+ [round,'M105 148q7 10 14 0','M42 164q-13-14-24-2q-6 16 20 22M182 164q13-14 24-2q6 16-20 22','white'],
+ ['M69 133h24M133 132h22M133 119l21-6','M105 150h13','M78 134v6M141 133v7'],
+ ['M68 131q9 7 18 0M129 131h18','M99 149l13-2','M134 133v5M155 105h1M166 105h1M177 105h1']
 ]
+const gestures=[
+ ['rotate(-9deg)','rotate(6deg)'],['translateY(-6px) rotate(4deg)','scale(1.03,.96)'],
+ ['translateY(3px) rotate(-6deg)','scale(.97,.94)'],['scale(1.05,.84)','rotate(7deg)'],
+ ['rotate(6deg)','rotate(9deg) scaleY(.91)'],['scale(1.05,.9)','scale(.98,1.02)'],
+ ['rotate(-8deg)','translateY(-4px) rotate(7deg)'],['translateX(-5px) rotate(-6deg)','translateX(5px) rotate(6deg)'],
+ ['translateX(-5px) skewX(5deg)','translateX(-5px)'],['scaleY(1.04) rotate(3deg)','rotate(-3deg)'],
+ ['scale(1.045,.94)','translateY(-6px) scale(.98,1.045)'],
+ ['rotate(7deg)','translateX(5px) rotate(-5deg)'],
+ ['scale(.96,.92) rotate(-4deg)','rotate(4deg) scale(.97,.89)'],
+ ['translateX(-2px) rotate(-3deg)','translateX(2px) rotate(3deg)'],
+ ['rotate(5deg) scaleY(.96)','rotate(8deg) scaleY(.88)'],
+ ['scale(1.04,.9)','scale(1.02,.95)'],
+ ['rotate(-7deg) scale(1.03)','rotate(7deg) scale(1.06)'],
+ ['translateY(-4px) scale(1.04)','scale(1.09,.98)'],
+ ['rotate(-3deg)','translateX(-3px) rotate(-8deg)'],
+ ['translateX(-4px) skewX(4deg)','translateX(-8px) skewX(8deg)']
+]
+const traits=[
+ {speed:1850,grip:.86,hit:[21,31,4],irritated:14,hold:32,timeout:'星星转起来了！',gifts:['抓到它啦！','花丛里有蝴蝶吗？','吃饱了再玩一轮！']},
+ {speed:2750,grip:1.65,hit:[23,33,13],irritated:34,hold:33,timeout:'让我躲一小会儿…',gifts:['我可以碰一下吗？','这朵花…是给我的？','我偷偷吃一小口…']},
+ {speed:3300,grip:2.15,hit:[4,36,25],irritated:8,hold:36,timeout:'正好躺一会儿…',gifts:['把金币放枕边吧～','闻着花香打个盹…','闭着眼也能吃到～']},
+ {speed:2250,grip:1.12,hit:[27,37,4],irritated:9,hold:38,timeout:'晕了，要抱抱…',gifts:['你的手往哪我就往哪～','一起闻闻吧 ♡','你喂的最好吃！']},
+ {speed:2950,grip:1.85,hit:[4,30,12],irritated:39,hold:40,timeout:'我只是想躺下。',gifts:['我才没盯着它。','嗯，品味不错。','这次就破例吃一口。']}
+]
+function peekGesture(p){
+ if(mode||classes.contains('holding'))return
+ const steps=[['translateY(-6px)','translateY(-2px)'],['rotate(-3deg)','rotate(2deg)'],['scaleY(.94)','scaleY(.96)'],['translateX(-6px)','translateX(6px)'],['rotate(4deg)','rotate(4deg)']][p]
+ el('bounce').animate(['none',...steps,'none'].map(transform=>({transform,easing:'ease-in-out'})),traits[p].speed)
+ if(p===2||p===4)blink=Date.now()+(p===2?1200:400)
+}
 function expression(i){
  if(i===0){act('ask',6000);return}
  const [eyes,mouth,detail='',color='none']=faces[i-1]
@@ -231,20 +376,40 @@ function expression(i){
  el('extra').setAttribute('d',detail)
  el('extra').setAttribute('fill',color)
  act('mood',3400)
+ if(i>=21){
+   const [a,b]=gestures[i-21],body=el('bounce')
+   body.getAnimations().forEach(anim=>anim.cancel())
+   body.animate(['none',a,b,a,'none'].map(transform=>({transform,easing:'ease-in-out'})),traits[Math.floor((i-21)%10/2)].speed)
+ }
 }
 function pet(p,answered=false,count=1){
  const body=el('bounce')
  body.getAnimations().forEach(a=>a.cancel())
- if(count===1){
+ if(count<=3){
    jig()
-   expression(answered||Math.random()<.5?12:4)
-   say(answered?'你来啦 ♡':['呼噜噜，继续摸嘛 ♡','给你踩踩奶～','今天也陪着你呀','最喜欢你啦 ♡','嗯，舒服～'][p],2000)
- }else if(count===2){
-   expression(Math.random()<.5?8:14)
-   say('轻一点嘛…',1700)
+   const joy=[
+     ['呼噜噜，继续摸嘛 ♡','再来一次！','开心得想打滚！'],
+     ['嘿嘿，好舒服呀～','再摸摸耳朵吧 ♡','我喜欢这样！'],
+     ['嗯～好舒服呀','呼噜噜，好暖和…','再摸一会儿嘛 ♡'],
+     ['最喜欢你啦 ♡','贴贴！再贴贴！','今天也要黏着你～'],
+     ['嗯，舒服～','手法不错嘛！','嘿嘿，再来一下也行。']
+   ]
+   const face=traits[p].hit[count-1]
+   expression(answered||Math.random()<.4?12:([25,30].includes(face)?4:face))
+   say(answered?'你来啦 ♡':joy[p][count-1],2000)
+ }else if(count<=6){
+   const annoyed=[
+     ['慢一点啦！','别一直戳我呀！','哼，我要生气啦！'],
+     ['轻一点嘛…','我想躲起来了！','别戳啦，哼！'],
+     ['让我歇一会儿…','还让不让猫睡觉啦？','我要睡觉！不许闹！'],
+     ['轻轻摸就好啦','摸得太多啦！','哼，暂时不贴贴了！'],
+     ['差不多了吧。','适可而止哦。','够了，不许再戳！']
+   ]
+   expression(count===4?8:count===5?traits[p].irritated:14)
+   say(annoyed[p][count-4],1900)
  }else{
    expression(7)
-   say('晕乎乎的～',2600)
+   say(traits[p].timeout,2600)
    body.animate(['none','rotate(-9deg)','rotate(11deg)','translateY(4px) rotate(-16deg) scale(1.09,.72)','translateY(4px) rotate(-16deg) scale(1.09,.72)','scale(.96,1.06)','none'].map(transform=>({transform,easing:'ease-in-out'})),2600)
  }
 }
@@ -267,6 +432,24 @@ function trail(vx,vy){
    dot.animate([{opacity:.85,transform:'scale(.55)'},{opacity:0,transform:'translate('+(-dir*49+i*4)+'px,'+(-16-rise*23-i*4)+'px) scale(1.6)'}],{duration:350+i*40,easing:'ease-out'}).onfinish=()=>dot.remove()
  }
 }
+function knockFace(smash,dir){
+ const b=el('bounce')
+ b.getAnimations().forEach(a=>a.cancel())
+ b.animate((smash?['none','rotate('+(-dir*10)+'deg) scale(1.05,.91)','rotate('+(dir*6)+'deg)','none']:['none','rotate('+(dir*6)+'deg)','none']).map(transform=>({transform,easing:'ease-in-out'})),smash?1275:2110)
+ blink=Date.now()+140
+}
+function companion(text,spar,dir){
+ const node=el('note')
+ clearTimeout(timer);node.firstChild.textContent=text;node.style.opacity=1
+ timer=setTimeout(()=>node.style.opacity=0,spar?1750:3150)
+ el('bounce').animate(['none','translateX('+(dir*(spar?29:5))+'px) rotate('+(dir*(spar?12:6))+'deg)','none'].map(transform=>({transform,easing:'ease-in-out'})),spar?480:950)
+ if(spar){
+   const paw=el('paws')
+   paw.style.display='inline'
+   const anim=paw.animate([{opacity:0},{opacity:1,transform:'translate('+dir*32+'px,-25px)'},{opacity:0}],520)
+   anim.onfinish=()=>paw.style.display=''
+ }
+}
 function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  trail(vx,vy)
  if((drag||nap||classes.contains('mini'))&&['ask','mood'].includes(mode))act('idle',1)
@@ -279,12 +462,13 @@ function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  lift=.65*lift+.35*Math.tanh(dy/18)
  classes.toggle('nap',nap)
  let now=Date.now()
+ if(mode==='flat')melt(now)
  if(mode==='tease'){
    const u=Math.tanh((x-112)/75),v=Math.tanh((y-143)/65)
    el('coin').style.transform='translate('+(112+68*u)+'px,'+(105+18*v+4*Math.sin(now/260))+'px)'
    el('pose').style.transform='rotate('+(8*u)+'deg)'
  }else if(el('pose').style.transform)el('pose').style.transform=''
- if(now>until&&mode){classes.remove(mode);mode=''}
+ if(now>until&&mode){classes.remove(mode);mode='';el('bounce').getAnimations().forEach(a=>a.cancel())}
  if(now>next){blink=now+150;next=now+2200+Math.random()*5100}
  classes.toggle('peek',peek);classes.toggle('shut',now<blink||['happy','love','sleep','flat','rub','yawn','bouquet','treat'].includes(mode))
 
@@ -311,9 +495,17 @@ var day = fmt.string(from:Date())
 var seconds = defaults.integer(forKey:day)
 defaults.register(defaults:["water":60,"eyes":20])
 let keys=["minutes","water","eyes"], labels=["运动","喝水","护眼"]
-let messages=["一起站起来伸个懒腰吧！","喝口水吧～","看看远处，放松眼睛吧"]
+let messages=["起来走动一下吧～","喝口水吧～","看看远处，放松眼睛吧"]
 let types=["活泼","害羞","慵懒","黏人","高冷"]
-var personality=defaults.integer(forKey:"personality")
+let bondThresholds=[0,10,30,60]
+let bondTypes=[1,2,0,3]
+func bondLevel(_ points:Int)->Int {bondThresholds.lastIndex(where:{$0<=points}) ?? 0}
+var manualMood: Int? {
+    guard defaults.bool(forKey:"fixedMood") else{return nil}
+    let id=defaults.integer(forKey:"personality")
+    return types.indices.contains(id) ? id:nil
+}
+var personality:Int {manualMood ?? bondTypes[bondLevel(wallet.bond)]}
 var remaining=keys.map{defaults.integer(forKey:$0)*60}
 var running = !defaults.bool(forKey:"paused")
 var follow=defaults.bool(forKey:"follow"), dragging=false
@@ -332,9 +524,11 @@ struct CoinWallet {
         ledger["balance"]=balance+delta
         return true
     }
+    var bond:Int {ledger["bond"] ?? 0}
     mutating func spend(_ cost:Int)->Bool{
         guard cost>0,balance>=cost else{return false}
         ledger["balance"]=balance-cost
+        ledger["bond"]=bond+cost
         return true
     }
 }
@@ -367,7 +561,7 @@ func tick(){
         }
         if let i=due.first {
             let msg=due.count==1 ? messages[i] : "休息一下："+due.map{labels[$0]}.joined(separator:"、")
-            named("act('stretch',2900);say('\(msg)')")
+            named("say('\(msg)')")
         }
         if seconds%10<delta {save()}
     }
@@ -394,9 +588,21 @@ _ = NotificationCenter.default.addObserver(forName:NSApplication.willTerminateNo
 let panel=cloudPawWindow
 var home=NSPoint.zero, target=NSPoint.zero, peek=false, hide=0, pulling=false
 var previousMouse=NSEvent.mouseLocation
-let emotes=["伸爪求摸","乖巧","吐舌","冒汗","大笑","亲亲","委屈","晕乎乎","不高兴","鼓脸","惊讶","大哭","星星眼","害羞笑","气鼓鼓","好奇","墨镜","捧杯","情书","纸箱","合爪"]
+let signatureFaces=[[31,32,21,22,2,16],[33,34,23,24,13,9],[35,36,25,26,17,20],[37,38,27,28,18,5],[39,40,29,30,8,16]]
+let emotes=["伸爪求摸","乖巧","吐舌","冒汗","大笑","亲亲","委屈","晕乎乎","不高兴","鼓脸","惊讶","大哭","星星眼","害羞笑","气鼓鼓","好奇","墨镜","捧杯","情书","纸箱","合爪","眨眼闪亮","哼小曲","脸红低头","偷看","困困点头","鼻涕泡","爱心亲亲","蹭脸","斜眼看","傲娇浅笑","元气欢呼","追蝴蝶","捂脸偷笑","紧张冒汗","睡眼惺忪","呼噜小梦","贴贴爱心","等你抱抱","挑眉审视","扭头装酷"]
 var askingUntil=0.0
-var lastPaw=Date.timeIntervalSinceReferenceDate
+struct IdleClock {
+    enum Action {case wait,reach,minimize}
+    var since=ProcessInfo.processInfo.systemUptime
+    var reached=false
+    mutating func poll(_ now:Double)->Action {
+        if now-since>=180 {return .minimize}
+        if !reached && now-since>=60 {reached=true;return .reach}
+        return .wait
+    }
+}
+var petIdle=IdleClock()
+func interacted(){petIdle=IdleClock()}
 var emoteUntil=0.0
 var nextAction=0.0, touched=Date.timeIntervalSinceReferenceDate
 func bounded(_ p:NSPoint)->NSPoint {
@@ -436,6 +642,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     let view=WKWebView()
     let keys=["toilet","refill"]
     var menuMode=false
+    var moodMode=false
     var stamp=""
     override init(){
         super.init()
@@ -457,11 +664,18 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         stamp=current
         view.evaluateJavaScript("update('\(timeText(seconds))','\(timeText(streak))',\(defaults.integer(forKey:key(0))),\(defaults.integer(forKey:key(1))),\(wallet.balance))",completionHandler:nil)
     }
-    func show(menu:Bool=false){
+    func show(menu:Bool=false,secret:Bool=false){
+        interacted()
+        moodMode=secret
         menuMode=menu
         stamp=""
         let face=petHTML.components(separatedBy:"<g id=\"face\">")[1].components(separatedBy:"<g id=\"paws\">")[0]
-        let state:[String:Any]=["balance":wallet.balance,"prices":giftPrices,"ink":ink,"emotes":emotes,"name":petName,"kind":types[personality],"types":types,"menu":menu,"running":running,"follow":follow,"nap":napping,"mini":mini,"labels":labels,"minutes":keysForReminders(),"today":timeText(seconds),"session":timeText(streak),"counts":[defaults.integer(forKey:key(0)),defaults.integer(forKey:key(1))]]
+        var state:[String:Any]=["favorites":signatureFaces[personality],"secret":secret,"bond":wallet.bond,"thresholds":bondThresholds,"stages":bondTypes,"auto":manualMood==nil,"balance":wallet.balance,"prices":giftPrices,"ink":ink,"emotes":emotes,"name":petName,"kind":types[personality],"types":types,"menu":menu,"running":running,"follow":follow,"nap":napping,"mini":mini,"labels":labels,"minutes":keysForReminders(),"today":timeText(seconds),"session":timeText(streak),"counts":[defaults.integer(forKey:key(0)),defaults.integer(forKey:key(1))]]
+        state["aliases"]=community.aliases
+        state["id"]=petID;state["scores"]=community.wins;state["handle"]=community.handle
+        state["guest"]=visit.guest?.name ?? "";state["online"]=community.online
+        state["enabled"]=community.enabled;state["items"]=accessories;state["wear"]=outfit
+        state["protectedNames"]=community.localNames
         let json=String(decoding:try! JSONSerialization.data(withJSONObject:state),as:UTF8.self).replacingOccurrences(of:"<",with:"\\u003c")
         view.loadHTMLString(themed(#"""
 <meta charset="utf-8">
@@ -501,6 +715,7 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 .ink button:hover,.ink .faces button:hover,.ink .save{background:#191919;color:white}
 .ink button:hover i,.ink button:hover em{color:white}
 .ink .save:hover{background:#444}
+.meter{height:6px;border-radius:6px;background:#ddd;margin:8px 0;overflow:hidden}.meter div{height:100%;background:#dc6995}.ink .meter div{background:#222}
 .wallet{margin-top:12px;padding:10px;background:#fff6dd;border-radius:13px;color:#714719}
 .wallet strong{font-size:17px;margin:0;color:inherit}
 .wallet small{margin:0 0 0 auto;font-size:11px;color:inherit}
@@ -520,7 +735,12 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 .styles button.soft .pen{display:none}
 .styles button.soft .jelly{display:inline}
 .styles button:hover,.styles button.chosen{box-shadow:inset 0 0 0 2px currentColor;background:#f7f7f7;color:#111}
-.faces{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.faces button{height:38px;background:#fff3f7;justify-content:center;padding:0}.faces button:hover{background:#ffdae8}#page button{height:34px}#page{padding-top:4px}
+.quick{display:flex;margin:3px 0}.quick button{font-size:11px;padding:0 2px;gap:1px}
+.score{padding:7px;font:12px ui-monospace,monospace;border-bottom:1px dashed #bbb}
+#list{max-height:270px;overflow:auto}
+#mine{font:11px monospace}
+#notice{min-height:18px}
+.faces{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.faces button{height:32px;background:#fff3f7;justify-content:center;padding:0}.faces button:hover{background:#ffdae8}#page button{height:34px}#page{padding-top:4px}
 </style>
 <header><svg viewBox="24 38 176 174"><g>\#(face)</svg><div><b id="name"></b><small id="kind"></small></div><button class="close" aria-label="关闭" onclick="send(-1)">×</button></header>
 <main></main>
@@ -528,7 +748,7 @@ h4{margin:13px 3px 7px;font-size:12px;color:#846b79}
 const s=\#(json), $=id=>document.getElementById(id),main=document.querySelector('main')
 const send=(id,value='')=>webkit.messageHandlers.cat.postMessage({id,value})
 $('name').textContent=s.name
-$('kind').textContent=s.kind+'型  ·  '+(s.menu?'陪伴菜单':'猫咪资料卡')
+$('kind').textContent=s.secret?'小猫心情':s.menu?'陪伴菜单':'猫咪资料卡'
 function update(a,b,c,d,money=s.balance){
  if($('balance')&&money!==undefined){
    $('balance').textContent=money
@@ -543,7 +763,62 @@ function update(a,b,c,d,money=s.balance){
 function row(icon,title,id,hint='',disabled=false){
  return '<button '+(disabled?'disabled':'')+' onclick="selectItem('+id+')"><i>'+icon+'</i>'+title+'<em>'+hint+'</em></button>'
 }
+let section=0,boardKind=0
+function notice(text){if($('notice'))$('notice').textContent=text}
+function socialUpdate(scores,online,names){
+ s.scores=scores;s.online=online;s.protectedNames=names
+ if(section===-10)ranking(boardKind)
+ if(section===-11&&online&&$('notice')?.textContent==='正在连接中转…')notice('已连接 · 对方需要在线')
+ if(section===-13&&$('local'))$('local').textContent=names.join('、');if(section===-13)notice('已添加 '+names.length+' 个名字 · '+(online?'已连接':'等待同步'))
+}
+function ranking(index){
+ boardKind=index
+ const rows=Object.entries({...{[s.handle]:[0,0]},...s.scores}).sort((a,b)=>b[1][index]-a[1][index]||a[0].localeCompare(b[0]))
+ main.innerHTML=row('‹','五子棋胜局榜',-6,'返回')+'<div class="row"><button onclick="ranking(0)">'+(!index?'✓ ':'')+'单机</button><button onclick="ranking(1)">'+(index?'✓ ':'')+'联网</button></div><small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+(s.scores[s.handle]||[0,0])[index]+' · 前 100 名'+'</small><div id="list"></div>'
+ const list=$('list')
+ rows.slice(0,100).forEach(([id,points],i)=>{
+   const entry=document.createElement('div')
+   entry.className='score'
+   entry.textContent=(i+1)+'　'+(id===s.handle?'我 · ':'')+(s.aliases[id]||id.slice(0,8))+'　　 '+points[index]+' 胜'
+   list.appendChild(entry)
+ })
+}
+function socialPage(id){
+ section=id
+ if(id===-10){ranking(0);return}
+ if(id===-11){
+ main.innerHTML=row('‹','找好友',-6,'返回')+'<h4>我的宠物 ID</h4><div class="row"><input readonly id="mine"><button class="save" onclick="send(202)">复制</button></div><small>仅分享给可信好友。持有 ID 的人可在你在线时邀请分身，看到昵称、形象与装扮。</small>'+row('◎','允许好友邀请',203,s.enabled?'已开启':'已关闭')+'<hr><h4>邀请好友的宠物</h4><div class="row"><input id="friend" maxlength="20" placeholder="粘贴好友 ID"><button class="save" id="invite">邀请</button></div><small id="notice"></small>'
+ $('mine').value=s.id
+ $('invite').onclick=()=>send(204,$('friend').value)
+ notice(s.online?'已连接 · 对方需要在线':'正在连接中转…')
+ if(s.guest){
+   main.insertAdjacentHTML('beforeend','<h4 id="visiting"></h4>'+row('♡','一起聊天',205)+row('☆','友好切磋',206)+row('↗','送好友回家',207))
+   $('visiting').textContent=s.guest+' 正在做客'
+ }
+ return
+ }
+ if(id===-12){
+ main.innerHTML=row('‹','装扮',-6,'点击换装')+s.items.map((t,i)=>row(['○','⋈','♕','✿','◁','♧'][i],t,210+i,i===s.wear?'✓':'')).join('')+'<small>选择后立即佩戴，再次邀请时同步造型。</small>'
+ return
+ }
+ if(id===-13&&s.secret){
+ main.innerHTML=row('‹','沙包反击名单',-6,'返回')+'<small>内置 Ivan、蔡永鑫。添加的名字会以摘要形式同步给其他新版客户端。请勿使用敏感信息。</small><form class="row"><input id="shield" placeholder="输入名字" maxlength="8"><button class="save">添加</button></form><small id="notice"></small><h4>本机添加</h4><div id="local"></div>'
+ $('local').textContent=s.protectedNames.join('、')||'还没有添加名字'
+ document.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('shield').value.trim();if(n){send(201,n);$('shield').value=''}}
+ }
+}
 function render(){
+ section=0
+ if(s.secret){
+   const level=s.thresholds.filter(n=>s.bond>=n).length-1
+   const next=s.thresholds[level+1]
+   const hint=next?'再积攒 '+(next-s.bond)+' 点，成长为'+s.types[s.stages[level+1]]+'型':'已经是最亲密的伙伴啦'
+   main.innerHTML='<div class="tile"><div class="row">♡ 亲密度 <strong>'+s.bond+'</strong><em>'+s.kind+'型</em></div><div class="meter"><div style="width:'+Math.min(100,s.bond*100/s.thresholds[3])+'%"></div></div><small>'+hint+'</small></div>'+
+   '<h4>成长模式</h4>'+row('♡','自动成长',15,s.auto?'✓':'')+
+   '<hr><h4>手动选择 · 暂停自动切换</h4>'+s.types.map((t,j)=>row('◇',t+'型',10+j,!s.auto&&s.kind===t?'✓':'')).join('')+
+   '<hr><small>逗猫 +1　猫条 +5　鲜花 +10</small><hr>'+row('✧','沙包反击名单',-13,'管理  ›')
+   return
+ }
  if(!s.menu){
  main.innerHTML='<form class="row"><input id="edit" aria-label="猫咪名字"><button class="save">保存</button></form><h4>今日记录</h4><div class="row">'+['上厕所 +5','喝水 +2'].map((t,i)=>'<div class="tile"><div class="row">'+t+'<button aria-label="'+t+'加一次" class="plus" onclick="send('+(90+i)+')">+</button></div><b id="c'+i+'"></b></div>').join('')+'</div>'
  main.insertAdjacentHTML('beforeend','<section class="wallet"><div class="row">金币账户 <strong id="balance"></strong><small>每工作 1 分钟 +1</small></div><div class="shop">'+['取币逗猫','送鲜花','喂猫条'].map((label,i)=>'<button onclick="send('+(93+i)+')">'+label+'<span>◉ '+s.prices[i]+'</span></button>').join('')+'</div><div id="receipt">'+(s.nap?'猫咪睡着了，醒来再玩吧':'金币可跨天积攒')+'</div></section>')
@@ -552,29 +827,30 @@ function render(){
  }else{
  main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>连续工作<strong id="session"></strong></div></div>'+
  row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
- '<hr>'+row('☼','伸个懒腰',3,'',s.nap)+row('◡','摊成一团',5,'',s.nap)+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.ink?'线条小猫':'果冻猫')+'  ›')+row('♡','性格',-2,s.kind+'型  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
+ '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.ink?'线条小猫':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
  '<hr>'+s.labels.map((t,i)=>row(['✧','♧','◉'][i],t+'提醒',-3-i,s.minutes[i]+' 分钟  ›')).join('')+
- '<hr>'+row('●','小游戏',-7,'五子棋  ›')+row('♙','个人资料',8)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
+ '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
  update(s.today,s.session,...s.counts)
 }
 function selectItem(id){
+ if(id<=-10)return socialPage(id)
  if(id===-9){
    const avatar=document.querySelector('header svg').outerHTML
    main.innerHTML=row('‹','选择形象',-6,'返回')+'<div class="styles">'+['果冻猫','线条小猫'].map((name,i)=>{
      const chosen=Number(s.ink)===i
-     return '<button class="'+(i?'ink':'soft')+(chosen?' chosen':'')+'" onclick="send('+(60+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
+     return '<button class="'+(i?'ink':'soft')+(chosen?' chosen':'')+'" onclick="send('+(70+i)+')">'+avatar+(chosen?'✓ ':'')+name+'</button>'
    }).join('')+'</div><small>形象和卡片配色会一起切换</small>'
    return
  }
- if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces">'+s.emotes.map((t,i)=>'<button onclick="selectItem('+(30+i)+')">'+t+'</button>').join('')+'</div></section>';return}
- if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+'</section>';return}
+ if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button><button onclick="selectItem(5)">摊成一团</button>'+[0,...s.favorites,...s.emotes.map((_,i)=>i).filter(i=>i&&!s.favorites.includes(i))].map(i=>'<button onclick="selectItem('+(100+i)+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
+ if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+row('☆','工作受气包',21,'沙包 / 布偶')+row('💥','让人暴躁的工单',24,'联网')+'</section>';return}
  if(id===-6)return render()
  if(id>=0)return send(id)
  const i=-3-id,n=1000*(i+1)
- main.innerHTML='<section id="page">'+row('‹',i<0?'性格':s.labels[i]+'提醒',-6,'返回')+'<hr>'+
- (i<0?s.types.map((t,j)=>row('♡',t+'型',10+j,s.kind===t?'✓':'')).join(''):
- [20,30,45,60,90].map(m=>row('◷','每 '+m+' 分钟',n+m,s.minutes[i]===m?'✓':'')).join('')+row('✎','自定义间隔…',n)+row('◷','5 分钟后提醒',n+999))+'</section>'
+ if(i<0||i>=s.labels.length)return
+ main.innerHTML='<section id="page">'+row('‹',s.labels[i]+'提醒',-6,'返回')+'<hr>'+
+ [20,30,45,60,90].map(m=>row('◷','每 '+m+' 分钟',n+m,s.minutes[i]===m?'✓':'')).join('')+row('✎','自定义间隔…',n)+row('◷','5 分钟后提醒',n+999)+'</section>'
 }
 document.onkeydown=e=>{if(e.key==='Escape')send(-1)}
 render()
@@ -582,7 +858,7 @@ render()
 """#),baseURL:nil)
         if let f=cloudPawWindow.screen?.visibleFrame {
             let x=cloudPawWindow.frame.midX
-            let h:CGFloat=menu ? 496:378
+            let h:CGFloat=secret ? 458 : menu ? 456:378
             let y=min(f.maxY-h-5,max(f.minY+5,cloudPawWindow.frame.minY+65-h/2))
             card.setFrame(NSMakeRect(x+320<f.maxX ? x+54:x-312,y,258,h),display:true)
         }
@@ -591,17 +867,44 @@ render()
     }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
         guard let body=message.body as? [String:Any],let id=body["id"] as? Int else{return}
+        if ((10...15).contains(id) || id==201) && (!moodMode || !card.isVisible) {return}
+        let value=body["value"] as? String ?? ""
+        switch id {
+        case 201: community.add(value.trimmingCharacters(in:.whitespacesAndNewlines));return
+        case 202:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(petID,forType:.string)
+            community.notice("已复制宠物 ID");return
+        case 203:
+            community.enabled.toggle();defaults.set(!community.enabled,forKey:"hideFromFriends")
+            view.evaluateJavaScript("s.enabled=\(community.enabled);socialPage(-11)",completionHandler:nil);return
+        case 204: community.find(value);return
+        case 205,206: visit.spar=id==206;visit.next=0;card.close();return
+        case 207: visit.leave();card.close();return
+        case 210...215:
+            outfit=id-210;defaults.set(outfit,forKey:"accessory")
+            let apply="document.documentElement.dataset.wear='\(outfit)'"
+            js(apply);view.evaluateJavaScript(apply+";s.wear=\(outfit);socialPage(-12)",completionHandler:nil);return
+        default:break
+        }
         if (93...95).contains(id){
+            let oldMood=personality
             let choice=id-93
             guard !menuMode,card.isVisible,!napping,!mini,wallet.spend(giftPrices[choice]) else{return}
             defaults.set(wallet.ledger,forKey:"pawCoins")
             card.close()
             let now=Date.timeIntervalSinceReferenceDate
             emoteUntil=now+(choice==0 ? 8:3.5)
-            lastPaw=now;askingUntil=0;nextAction=emoteUntil
+            interacted();askingUntil=0;nextAction=emoteUntil
             target=bounded(cloudPawWindow.frame.origin)
             peek=false;hide=0
-            named("gift(\(choice))")
+            named("gift(\(choice),\(personality))")
+            if personality != oldMood {
+                let line=["想和你一起玩！","有点害羞…","在你身边好放松～","我想一直陪着你 ♡","嗯？"][personality]
+                DispatchQueue.main.asyncAfter(deadline:.now()+2.6){
+                    if !napping && !mini {named("say('\(line)',2200)")}
+                }
+            }
         } else if id==92 {
             let text=(body["value"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
             if !text.isEmpty {petName=String(text.prefix(12));defaults.set(petName,forKey:"petName")}
@@ -617,12 +920,13 @@ render()
             if id>0 {let item=NSMenuItem();item.tag=id;actions.choose(item)}
         }
     }
-    func windowDidResignKey(_ notification:Notification){if menuMode && card.isVisible {card.orderOut(nil)}}
-    func windowWillClose(_ notification:Notification){touched=Date.timeIntervalSinceReferenceDate;nextAction=touched+2}
+    func windowDidResignKey(_ notification:Notification){if menuMode && card.isVisible {interacted();card.orderOut(nil)}}
+    func windowWillClose(_ notification:Notification){interacted();touched=Date.timeIntervalSinceReferenceDate;nextAction=touched+2}
 }
 func keysForReminders()->[Int]{keys.map{defaults.integer(forKey:$0)}}
 let profile=Profile()
 func toggleMini(){
+    interacted()
     profile.card.close()
     mini.toggle()
     peek=false;hide=0
@@ -658,6 +962,7 @@ func tapPuff(_ now:Double){
 var loafUntil=0.0
 var recallUntil=0.0
 func recallCat(){
+    interacted()
     if mini {toggleMini()}
     profile.card.close()
     let mouse=NSEvent.mouseLocation
@@ -694,7 +999,6 @@ func performEmote(_ id:Int){
     guard !napping,emotes.indices.contains(id) else{return}
     if mini {toggleMini()}
     let now=Date.timeIntervalSinceReferenceDate
-    lastPaw=now
     emoteUntil=now+(id==0 ? 6.1:3.5)
     askingUntil=id==0 ? emoteUntil:0
     nextAction=emoteUntil
@@ -702,22 +1006,48 @@ func performEmote(_ id:Int){
     peek=false;hide=0
     js("expression(\(id))")
 }
+var previousGesture = -1
+var nextGesture=Date.timeIntervalSinceReferenceDate+12
 func behave(){
-    if napping {return}
     if mini || profile.card.isVisible {return}
     guard !dragging,blockers.isEmpty,let f=NSScreen.main?.visibleFrame else{return}
     let mouse=NSEvent.mouseLocation, now=Date.timeIntervalSinceReferenceDate
-    if now<recallUntil || now<loafUntil || now<emoteUntil {return}
-    if now-max(lastPaw,touched)>=180 && now>=nextAction {
-        performEmote(0)
-        return
+    switch petIdle.poll(ProcessInfo.processInfo.systemUptime) {
+    case .minimize: toggleMini();return
+    case .reach:
+        if !napping {performEmote(0);return}
+    case .wait:break
     }
+    if napping || now<recallUntil || now<loafUntil || now<emoteUntil {return}
+    if visit.guest != nil {visit.play(now);return}
     let dock=anchor()
     if peek && dock==nil {target=home}
     peek=dock != nil
     if let d=dock {target=d}
+    // Small movements keep the face behind the window edge.
+    if peek && now>=nextGesture && now>=nextAction {
+        nextGesture=now+[7,15,18,9,26][personality]+Double.random(in:0...4)
+        js("peekGesture(\(personality))")
+        if personality != 1 {nextAction=now+3.5;return}
+    }
+    if !peek && personality==1 && now-touched>=5 && now>=nextGesture {
+        nextGesture=now+Double.random(in:14...22)
+        js("peekGesture(1)")
+    }
+    if !peek && now>=nextAction && now>=nextGesture && (personality != 1 || now-touched<5) {
+        nextGesture=now+[10,24,21,12,32][personality]+Double.random(in:0...6)
+        let pool=signatureFaces[personality]
+        let options=pool.filter{$0 != previousGesture}
+        let id=options.randomElement() ?? pool[0]
+        previousGesture=id
+        hide=0
+        nextAction=now+3.5
+        js("expression(\(id))")
+        return
+    }
     let previousHide=hide
     hide=0
+    if personality==1 && now<nextAction && previousHide==0 {return}
     if personality==1 && (now-touched>2 || previousHide>0) {
         if !peek {target=NSPoint(x:home.x,y:f.minY)}
         let near=hypot(mouse.x-panel.frame.midX,mouse.y-panel.frame.minY-20)<135
@@ -744,9 +1074,9 @@ func behave(){
         if r<0.3 {approach()}
         else if r<0.8 {
             if !peek {target=bounded(NSPoint(x:CGFloat.random(in:f.minX...max(f.minX,f.maxX-224)),y:CGFloat.random(in:f.minY...max(f.minY,f.maxY-222))))}
-        } else if r<0.9 {act("stretch")} else {named("say('陪我玩一会儿吧～')")}
+        } else if r<0.9 {act("tilt")} else {named("say('陪我玩一会儿吧～')")}
     case 2:
-        if r<0.55 {act("sleep",14000)} else if r<0.78 {act("flat",10000)} else {act(r<0.9 ? "rub":"yawn")}
+        if r<0.55 {act("sleep",14000)} else if r<0.78 && !peek {loafUntil=now+10;act("flat",10000)} else {act(r<0.9 ? "rub":"yawn")}
     case 3:
         if r<0.75 || now-touched>45 {approach()} else {act("rub")}
     case 4:
@@ -757,6 +1087,7 @@ func behave(){
 var checkedWeb=false
 func render(){
     guard blockers.isEmpty else{return}
+    if visit.guest != nil {visit.place()}
     let before=panel.frame.origin
     let canRun=personality==0 && !peek && !mini && !napping && !dragging && !profile.card.isVisible
     if !dragging {
@@ -787,7 +1118,10 @@ import CryptoKit
 // MQTT 3.1.1, clean session, non-retained encrypted game messages.
 final class PawRoom {
     let identity=String(UUID().uuidString.prefix(18))
-    let topic:[UInt8]
+    var topic:[UInt8]
+    var sharedFeed:((String,String)->Void)?
+    var prefix="cloudpaw/social/v3/"
+    var pingCount=0
     let key:SymmetricKey
     let emit:(String)->Void
     let socket=URLSession.shared.webSocketTask(with:URL(string:"wss://broker.emqx.io:8084/mqtt")!,protocols:["mqtt"])
@@ -810,13 +1144,19 @@ final class PawRoom {
         }
     }
     func start(){
-        socket.maximumMessageSize=8192
+        if sharedFeed != nil {topic=Array((prefix+"#").utf8)}
+        socket.maximumMessageSize=65536
         socket.resume()
         packet(16,[0,4,77,81,84,84,4,2,0,45,0,UInt8(identity.utf8.count)]+identity.utf8)
         read()
         timer=Timer.scheduledTimer(withTimeInterval:4,repeats:true){[weak self] _ in
             guard let self else{return}
             if (!self.subscribed || !self.peer.isEmpty) && Date().timeIntervalSince(self.lastSeen)>20 {self.fail();return}
+            if self.sharedFeed != nil {
+                self.pingCount+=1
+                if self.pingCount%4==0 {self.packet(192,[])}
+                return
+            }
             if self.subscribed {self.publish(self.ready ? "ping":self.peer.isEmpty ? "hello":"pair")}
         }
     }
@@ -853,8 +1193,20 @@ final class PawRoom {
                 packet(130,[0,1,0,UInt8(topic.count)]+topic+[0])
             case 144:
                 guard body==[0,1,0] else{fail();return}
-                subscribed=true;publish("hello")
-            case 48:
+                subscribed=true
+                if let sharedFeed {sharedFeed("ready","")} else {publish("hello")}
+            case 48,49:
+                if let sharedFeed {
+                    guard body.count>=2 else{continue}
+                    let n=Int(body[0])*256+Int(body[1])
+                    guard n>prefix.utf8.count,n+2<=body.count else{continue}
+                    let route=String(decoding:body[2..<(n+2)],as:UTF8.self)
+                    guard route.hasPrefix(prefix) else{continue}
+                    let path=String(route.dropFirst(prefix.count))
+                    if type==49 && !path.hasPrefix("rank/") && !path.hasPrefix("shield/"){continue}
+                    sharedFeed(path,String(decoding:body.dropFirst(n+2),as:UTF8.self));continue
+                }
+                guard type==48 else{continue}
                 guard body.starts(with:[0,UInt8(topic.count)]+topic),
                       let box=try? AES.GCM.SealedBox(combined:Data(body.dropFirst(2+topic.count))),
                       let plain=try? AES.GCM.open(box,using:key) else{continue}
@@ -900,6 +1252,387 @@ final class PawRoom {
     }
 }
 
+func digest(_ value:String)->String {
+    SHA256.hash(data:Data(value.utf8)).map{String(format:"%02x",$0)}.joined()
+}
+func encoded<T:Encodable>(_ value:T)->String {
+    String(decoding:try! JSONEncoder().encode(value),as:UTF8.self)
+}
+func shieldHash(_ value:String)->String {
+    digest("bag.v1."+value.precomposedStringWithCompatibilityMapping.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())
+}
+struct Visitor:Codable {
+    let name:String
+    let ink:Bool
+    let wear:Int
+    let mood:Int
+    let nonce:String
+}
+let accessories=["不佩戴","蝴蝶结","小皇冠","小雏菊","小鱼发夹","小绿芽"]
+
+let petID:String={
+    if let existing=defaults.string(forKey:"cloudID"){return existing}
+    let id=String(UUID().uuidString.replacingOccurrences(of:"-",with:"").prefix(20))
+    defaults.set(id,forKey:"cloudID")
+    return id
+}()
+
+// Only the holder of the private visit code can read the appearance reply.
+func sealVisitor(_ visitor:Visitor,_ code:String)->String? {
+    let key=SymmetricKey(data:SHA256.hash(data:Data(("visit."+code).utf8)))
+    return (try? AES.GCM.seal(Data(encoded(visitor).utf8),using:key))?.combined?.base64EncodedString()
+}
+func openVisitor(_ text:String,_ code:String)->Visitor? {
+    let key=SymmetricKey(data:SHA256.hash(data:Data(("visit."+code).utf8)))
+    guard let bytes=Data(base64Encoded:text),let box=try? AES.GCM.SealedBox(combined:bytes),
+          let data=try? AES.GCM.open(box,using:key),
+          let pet=try? JSONDecoder().decode(Visitor.self,from:data),pet.name.count<=12,
+          (0...5).contains(pet.wear),(0...4).contains(pet.mood) else{return nil}
+    return pet
+}
+final class Community {
+    var bus:PawRoom?
+    var protected=Set(defaults.stringArray(forKey:"counterHashes") ?? [])
+    var localNames=defaults.stringArray(forKey:"counterLocal") ?? []
+    var wins=defaults.dictionary(forKey:"fiveStandings") as? [String:[Int]] ?? [:]
+    let handle=String(digest("score."+petID).prefix(12)).uppercased()
+    var enabled = !defaults.bool(forKey:"hideFromFriends")
+    var aliases=defaults.dictionary(forKey:"friendAliases") as? [String:String] ?? [:]
+    var pendingID="",nonce=""
+    var online:Bool {bus?.subscribed==true && bus?.stopped==false}
+    var previousReply=Date.distantPast
+    func start(){
+        let client=PawRoom(code:"social-transport"){[weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline:.now()+12){self?.start()}
+        }
+        bus=client
+        client.sharedFeed={ [weak self] path,value in self?.receive(path,value) }
+        client.start()
+    }
+    func post(_ path:String,_ value:String,keep:Bool=false){
+        guard online,let bus else{return}
+        let bytes=Array((bus.prefix+path).utf8)
+        bus.packet(keep ? 49:48,[0,UInt8(bytes.count)]+bytes+Array(value.utf8))
+    }
+    func sendScore(){
+        guard let w=wins[handle] else{return}
+        post("rank/"+handle,"\(w[0]),\(w[1])",keep:true)
+    }
+    func award(_ index:Int){
+        var score=wins[handle] ?? [0,0];score[index]+=1
+        wins[handle]=score
+        defaults.set(wins,forKey:"fiveStandings")
+        sendScore();refresh()
+    }
+    func add(_ name:String){
+        guard !name.isEmpty,name.utf16.count<=8 else{return}
+        let key=shieldHash(name)
+        if !localNames.contains(name){localNames.append(name);defaults.set(localNames,forKey:"counterLocal")}
+        protect(key)
+        post("shield/"+key,"1",keep:true)
+        refresh()
+    }
+    func protect(_ key:String){
+        if protected.count<4096 && protected.insert(key).inserted {
+            defaults.set(Array(protected),forKey:"counterHashes")
+            breakWindow.page.evaluateJavaScript("rename()",completionHandler:nil)
+        }
+    }
+    func receive(_ path:String,_ value:String){
+        if path=="ready" {
+            sendScore()
+            for name in localNames.prefix(100){post("shield/"+shieldHash(name),"1",keep:true)}
+            refresh();return
+        }
+        let pair=path.split(separator:"/")
+        guard pair.count==2 else{return}
+        let id=String(pair[1])
+        guard id.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)||(97...102).contains($0)}) else{return}
+        switch pair[0]{
+        case "shield":
+            if id.count==64 && value=="1"{protect(id)}
+        case "rank":
+            let parts=value.components(separatedBy:",")
+            guard id.count==12,id != handle,parts.count==2,let a=Int(parts[0]),let b=Int(parts[1]),
+                  (0...999999).contains(a),(0...999999).contains(b),wins.count<5000 || wins[id] != nil else{return}
+            let old=wins[id] ?? [0,0],new=[max(a,old[0]),max(b,old[1])]
+            if old != new {wins[id]=new;defaults.set(wins,forKey:"fiveStandings");refresh()}
+        case "ask":
+            guard enabled,id==digest("find."+petID),UUID(uuidString:value) != nil,Date().timeIntervalSince(previousReply)>0.6 else{return}
+            previousReply=Date()
+            let pet=Visitor(name:petName,ink:ink,wear:outfit,mood:personality,nonce:value)
+            if let data=sealVisitor(pet,petID){post("reply/"+id,data)}
+        case "reply":
+            guard !pendingID.isEmpty,id==digest("find."+pendingID),let pet=openVisitor(value,pendingID),pet.nonce==nonce else{return}
+            let friendHandle=String(digest("score."+pendingID).prefix(12)).uppercased()
+            aliases[friendHandle]=pet.name
+            defaults.set(aliases,forKey:"friendAliases")
+            pendingID="";nonce=""
+            profile.card.close();visit.arrive(pet)
+        default:break
+        }
+    }
+    func find(_ code:String){
+        let id=code.uppercased().trimmingCharacters(in:.whitespacesAndNewlines)
+        guard id != petID,id.range(of:"^[A-F0-9]{20}$",options:.regularExpression) != nil else{notice("请填写另一只猫的 20 位 ID");return}
+        guard online else{notice("中转未连接，请稍后重试");return}
+        pendingID=id;nonce=UUID().uuidString
+        let request=nonce
+        notice("正在找这只小猫…")
+        post("ask/"+digest("find."+id),request)
+        DispatchQueue.main.asyncAfter(deadline:.now()+12){[weak self] in
+            guard let self,self.nonce==request else{return}
+            self.pendingID="";self.nonce="";self.notice("未找到，请确认 ID、在线状态和来访开关")
+        }
+    }
+    func notice(_ msg:String){profile.view.evaluateJavaScript("notice("+encoded(msg)+")",completionHandler:nil)}
+    func refresh(){
+        if profile.card.isVisible {profile.view.evaluateJavaScript("socialUpdate(\(encoded(wins)),\(online),\(encoded(localNames)))",completionHandler:nil)}
+    }
+}
+let community=Community()
+
+final class Visit {
+    let panel=NSPanel(contentRect:NSMakeRect(0,0,224,222),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+    let page=WKWebView()
+    var guest:Visitor?
+    var spar=false,turn=0
+    var next=0.0
+    init(){
+        panel.isOpaque=false;panel.backgroundColor = .clear;panel.hasShadow=false
+        panel.level = .floating;panel.ignoresMouseEvents=true;panel.hidesOnDeactivate=false
+        panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
+        page.setValue(false,forKey:"drawsBackground");panel.contentView=page
+    }
+    func arrive(_ pet:Visitor){
+        interacted()
+        guest=pet;turn=0;spar=false;next=Date.timeIntervalSinceReferenceDate+1
+        if mini {toggleMini()}
+        hide=0;peek=false
+        target=bounded(cloudPawWindow.frame.origin)
+        let html=themed(petHTML,style:pet.ink,wear:pet.wear)
+        page.loadHTMLString(html,baseURL:nil)
+        place()
+    }
+    func leave(){guest=nil;panel.orderOut(nil);nextAction=Date.timeIntervalSinceReferenceDate+2}
+    func place(){
+        guard guest != nil else{return}
+        guard !mini,let f=cloudPawWindow.screen?.visibleFrame else{panel.orderOut(nil);return}
+        let p=cloudPawWindow.frame
+        let x=p.midX+(p.midX>f.midX ? -155:155)
+        panel.setFrameOrigin(NSPoint(x:x-112,y:max(f.minY,min(f.maxY-222,p.minY))))
+        if !panel.isVisible {panel.orderFrontRegardless()}
+    }
+    func play(_ now:Double){
+        guard let pet=guest,now>=next,!napping,now>=emoteUntil,now>=loafUntil else{return}
+        next=now+(spar ? 2.6:4)
+        let talks=[["今天玩什么？","一起追光点吧！"],["我有点害羞…","悄悄陪着你。"],["要睡午觉吗？","分你半个枕头～"],["挨着我坐吧！","你身边真暖和 ♡"],["你也来了？","嗯，路过看看。"]]
+        let chats=[
+            ["今天攒了几枚金币？","都换成猫条啦！"],
+            ["要不要一起看窗外？","我刚发现一只小鸟。"],
+            ["你先挑个午睡的地方？","就这里吧，暖洋洋的。"],
+            ["你闻到花香了吗？","藏在耳朵后面呢。"]
+        ]
+        let mine=turn%2==0
+        let round=(turn/2)%(chats.count+1)
+        let talk=round==0 ? talks[mine ? personality:pet.mood] : chats[round-1]
+        let duel=[["看我的喵喵拳！","轻轻挡住～"],["再来一招！","嘿，躲开了！"],["碰个爪？","这局平手！"]]
+        let line=(spar ? duel[(turn/2)%duel.count]:talk)[mine ? 0:1]
+        let dir=panel.frame.midX>cloudPawWindow.frame.midX ? 1:-1
+        let text=encoded((mine ? petName:pet.name)+"："+line)
+        let script="companion(\(text),\(spar),\(mine ? dir:-dir))"
+        if mine {js(script)} else {page.evaluateJavaScript(script,completionHandler:nil)}
+        turn+=1
+    }
+}
+let visit=Visit()
+
+// Both games are silent. Block media loads even if future markup includes a media element.
+func gamePage(_ html:String)->String {
+    themed("<meta http-equiv=\"Content-Security-Policy\" content=\"media-src 'none'; object-src 'none'\">"+html)
+}
+final class BreakWindow:NSObject,WKScriptMessageHandler {
+    let window=NSWindow(contentRect:NSMakeRect(0,0,404,514),styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
+    let page=WKWebView()
+    override init(){
+        super.init()
+        page.configuration.userContentController.add(self,name:"shield")
+        window.title="CloudPaw · 工作受气包"
+        window.isReleasedWhenClosed=false
+        window.contentView=page
+        window.center()
+    }
+    func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
+        guard let name=message.body as? String,name.utf16.count<=8 else{return}
+        let match=community.protected.contains(shieldHash(name))
+        page.evaluateJavaScript("if($('title').value.trim()===\(encoded(name)))counter=\(match)",completionHandler:nil)
+    }
+    func show(){
+        if !window.isVisible && !window.isMiniaturized {page.loadHTMLString(gamePage(breakHTML),baseURL:nil)}
+        app.activate(ignoringOtherApps:true)
+        window.deminiaturize(nil)
+        window.makeKeyAndOrderFront(nil)
+    }
+}
+let breakHTML=#"""
+<meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#fffafd;font:13px system-ui;color:#3c303d;-webkit-user-select:none}
+header,nav,footer{display:flex;align-items:center;gap:8px}h1{font-size:18px;margin:0 auto 0 0}
+button,input{font:inherit;color:inherit;background:white;border:1px solid #e3d6df;border-radius:12px;padding:7px 13px}
+button{cursor:pointer}button:hover,button.on{background:#ffdfeb;border-color:#dc95ac;color:#862949}
+nav{margin:12px 0}input{min-width:0;flex:1;-webkit-user-select:text}
+section{position:relative;background:radial-gradient(#e9d9db 1px,transparent 1px) 0 0/14px 14px,#fff2df;border:1px solid #ecdccc;border-radius:22px;overflow:hidden}
+svg{display:block;width:100%;height:304px;stroke:#392c39;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#speech{position:absolute;top:13px;left:50%;transform:translateX(-50%);padding:8px 16px;background:white;border:2px solid #443443;border-radius:18px;white-space:nowrap;box-shadow:2px 3px #443443}
+#speech:after{content:'';position:absolute;background:white;left:46%;bottom:-7px;width:10px;height:10px;transform:rotate(45deg);border-right:2px solid;border-bottom:2px solid}
+#toy,.doll #bag,#oops,.ouch #calm{display:none}.doll #toy,.ouch #oops{display:inline}
+#target{transform-origin:185px 170px}#swing{cursor:pointer}#label{font:700 13px system-ui;fill:#392c39;stroke:none;text-anchor:middle}
+#glove,#kitten,#lash,#spark{opacity:0;pointer-events:none}
+footer{margin-top:12px}footer button{flex:1;font-weight:600;padding:10px 4px;box-shadow:0 3px #ebd7df}button:active{transform:translateY(2px)}
+aside{margin-top:12px;display:flex;justify-content:space-between;font-size:12px;color:#826777}
+.ink body{background:white;color:black;filter:grayscale(1)}.ink section,.ink button,.ink input{background-color:white;border-color:#222}
+.ink button.on,.ink button:hover{background:#222;color:white}.ink svg [fill]:not([fill="none"]):not(.dark){fill:white}
+</style>
+<header><h1>工作受气包</h1><button id="reset">重新开始</button></header>
+<nav><input id="title" aria-label="受气包名字" maxlength="8" placeholder="给它取个名字" value="临时加班"><button class="on" id="bagBtn">沙包</button><button id="toyBtn">人形布偶</button></nav>
+<section>
+<svg viewBox="0 0 370 304" xmlns="http://www.w3.org/2000/svg">
+<ellipse class="dark" cx="185" cy="282" rx="63" ry="7" fill="#3a2336" opacity=".12" stroke="none"/>
+<g id="swing">
+<path d="M185 0V59M159 104L185 59L211 104"/>
+<circle cx="185" cy="62" r="6" fill="white"/>
+<g id="target">
+<g id="bag">
+<rect x="127" y="91" width="116" height="170" rx="33" fill="#f69487"/>
+<path d="M129 111Q185 122 241 111M129 239Q185 250 241 239" stroke-dasharray="5 6"/>
+<path d="M140 127v90" stroke="#ffd7c1" stroke-width="6"/>
+<path d="M157 97v10m14-10v11m14-11v11m14-11v11m14-11v10"/>
+</g>
+<g id="toy">
+<g fill="#796886">
+<path d="M148 216h74l-3 39h-29l-5-24-5 24h-29Z"/>
+<path class="dark" fill="#493e55" d="M151 248h28v15q-2 9-33 5q-14-10 5-20ZM191 248h28q19 10 5 20q-31 4-33-5Z"/>
+</g>
+<path fill="#ffe1c6" d="M122 193q-24 8-12 23q15 13 30-9ZM248 193q24 8 12 23q-15 13-30-9Z"/>
+<path fill="#b5b9ec" d="M148 173q-17 1-33 22l22 16l11-12v26h74v-26l11 12l22-16q-16-21-33-22Z"/>
+<path fill="white" d="M157 171l12 18l16-10l16 10l12-18Z"/>
+<path fill="#ffe1c6" d="M131 125c-22-7-22 26 2 22q12 30 52 30t52-30c24 4 24-29 2-22Q240 82 185 82T131 125Z"/>
+<path class="dark" fill="#514052" d="M130 133Q111 85 161 79Q178 68 195 77Q246 73 240 130L231 134L224 112Q197 110 181 95Q173 110 145 115L138 133Z"/>
+<path stroke="#a38ca4" d="M145 101q7-10 19-12m36-2q14 1 20 9"/>
+<path stroke-width="1.6" stroke-dasharray="3 4" d="M137 139q8 31 48 31t48-31M153 220h64M128 190l12 9m102-9l-12 9"/>
+<path stroke="#e89190" stroke-width="4" d="M146 147l6 1m66 0l6-1"/>
+</g>
+<g id="calm"><path stroke-width="8" d="M161 134v5m48-5v5"/><path d="M177 151q8 7 16 0"/></g>
+<g id="oops"><path stroke-width="4" d="M152 128l17 8-17 7m66-15-17 8 17 7M174 157q11-16 22 0"/><path fill="#ace3ff" d="M223 146q-12 18 0 18t0-18Z"/></g>
+<rect x="144" y="186" width="82" height="32" rx="8" fill="white"/>
+<text id="label" x="185" y="207"></text>
+</g></g>
+<g id="glove"><path fill="#f05c73" d="M24 166Q17 124 57 124Q95 122 96 147L93 170Q91 192 61 189L28 186Z"/><path fill="#ff8191" d="M54 173Q49 154 69 153Q86 152 83 169L78 184L47 189"/><rect x="10" y="149" width="26" height="43" rx="6" fill="#fff"/></g>
+<g id="kitten"><path fill="white" d="M13 224Q8 192 21 177L23 150L45 163Q60 158 71 163L92 149L91 181Q119 231 63 235Q25 240 13 224Z"/><path d="M36 189l9 4-9 4m37-8-9 4 9 4m-25 8q4 7 8 0q4 7 8 0"/>
+<g id="swat"><rect x="82" y="151" width="36" height="39" rx="17" fill="white"/><g fill="#ff9cb6" stroke="none"><ellipse cx="100" cy="175" rx="8" ry="6"/><circle cx="91" cy="165" r="3"/><circle cx="100" cy="161" r="3"/><circle cx="109" cy="165" r="3"/></g></g></g>
+<g id="lash"><path id="cord" stroke-width="4"/><path stroke-width="10" stroke="#865340" d="M315 211l32 29"/></g>
+<path id="spark" fill="#ffe580" d="M0-24L7-8L23-12L13 1L22 15L5 10L-5 24L-9 9L-25 7L-12-5L-14-20L-2-12Z"/>
+</svg>
+<div id="speech" aria-live="polite">今天的烦恼，交给我吧！</div>
+</section>
+<footer><button id="punch">拳击</button><button id="cat">猫爪连击</button><button id="whip">甩鞭</button></footer>
+<aside><span>点沙包或人形布偶也能出拳</span><span id="hits">命中 0 次</span></aside>
+<script>
+const $=id=>document.getElementById(id)
+let angle=0,speed=0,total=0,frame=0,previous=0,queue=[],calm,quiet
+const phrases=[0,0,0]
+const lines=[
+ ['对不起，不该临下班才加需求！','饶了我吧，今晚准点下班！','我错了，会议缩到十分钟！'],
+ ['猫大人饶命！我这就改！','对不起，不再催你啦！','爪下留情！我去写周报！'],
+ ['我认错，下次一定说清楚！','饶了我吧，不改第十版了！','对不起，周末不发消息了！']
+]
+let counter=false
+function rename(){
+ counter=false
+ webkit.messageHandlers.shield.postMessage($('title').value.trim())
+ const text=$('title').value.trim()||'工作烦恼'
+ $('label').textContent=text
+ $('label').setAttribute('font-size','13')
+ $('label').style.fontSize=Math.min(13,69/Array.from(text).length)+'px'
+}
+$('title').oninput=rename;rename()
+function swing(t){
+ const dt=Math.min(.035,(t-previous)/1000);previous=t
+ speed+=(-48*Math.sin(angle)-3.8*speed)*dt
+ angle+=speed*dt
+ if(Math.abs(angle)>.47){angle=Math.sign(angle)*.47;speed*=-.35}
+ if(Math.abs(angle)+Math.abs(speed)<.004){angle=speed=frame=0}
+ else frame=requestAnimationFrame(swing)
+ $('swing').setAttribute('transform','rotate('+angle*180/Math.PI+' 185 60)')
+}
+function impact(i){
+ const n=$('title').value.trim().normalize('NFKC').toLowerCase()
+ if(counter||n==='ivan'||n==='蔡永鑫'){
+   $('speech').textContent=['反击！这拳还给你～','猫爪被我接住啦！','反弹！今天不加班！'][i]
+   speed=(i===2?-1:1)*2
+   if(!frame){previous=performance.now();frame=requestAnimationFrame(swing)}
+   $('target').animate([{transform:'scale(1)'},{transform:'scale(1.16)'},{transform:'scale(1)'}],310)
+   const sign=i===2?1:-1
+   $('spark').animate([{transform:'translate(185px,160px)',opacity:1},{transform:'translate('+(185+sign*145)+'px,150px) scale(1.5)',opacity:0}],420)
+   $(['glove','kitten','lash'][i]).animate([{opacity:1},{transform:'translateX('+(sign*95)+'px)',opacity:0}],350)
+   clearTimeout(quiet);quiet=setTimeout(()=>$('speech').textContent='还要再试试吗？',2600)
+   return
+ }
+ speed+=(i===2?1:-1)*[2.3,1.2,3][i]
+ if(!frame){previous=performance.now();frame=requestAnimationFrame(swing)}
+ $('hits').textContent='命中 '+(++total)+' 次'
+ if(i!==1 || !queue.some(j=>j.pending))$('speech').textContent=lines[i][phrases[i]++%3]
+ document.body.classList.add('ouch')
+ clearTimeout(calm);calm=setTimeout(()=>document.body.classList.remove('ouch'),800)
+ clearTimeout(quiet);quiet=setTimeout(()=>$('speech').textContent='呼……歇一下吧～',3000)
+ const x=185-103*Math.sin(angle)+(i===2?52:-52)
+ $('spark').animate([{opacity:1,transform:'translate('+x+'px,161px) scale(.4)'},{opacity:0,transform:'translate('+x+'px,145px) scale(1.35)'}],330)
+}
+function hit(i){
+ queue=queue.filter(job=>job.pending)
+ if(queue.length)return
+ const offsets=i===1?[160,340,520]:[170]
+ offsets.forEach(delay=>{
+   const job={pending:true}
+   job.timer=setTimeout(()=>{job.pending=false;impact(i)},delay)
+   queue.push(job)
+ })
+ const tool=$(['glove','kitten','lash'][i])
+ const reach=40-100*Math.sin(angle)
+ tool.animate([{opacity:0,transform:'translateX(-18px)'},{opacity:1,offset:.38,transform:'translateX('+(i===2?0:reach)+'px)'},{opacity:1,offset:.72,transform:'translateX('+(i===2?0:reach)+'px)'},{opacity:0}],i===1?670:440)
+ if(i===1)$('swat').animate([{transform:'translate(-12px,15px)'},{transform:'translate(18px,-16px)'},{transform:'translate(-12px,15px)'}],{duration:180,iterations:3})
+ if(i===2){
+   const start=performance.now()
+   function flick(t){
+     const u=Math.min(1,(t-start)/390),f=Math.sin(Math.PI*u)
+     $('cord').setAttribute('d','M315 211 Q'+(370-90*f)+' '+(170-210*f)+' '+(324-90*f-98*Math.sin(angle))+' '+(224-72*f))
+     if(u<1)requestAnimationFrame(flick)
+   }
+   requestAnimationFrame(flick)
+ }
+}
+function reset(){
+ queue.forEach(j=>clearTimeout(j.timer));queue=[]
+ clearTimeout(calm);clearTimeout(quiet);cancelAnimationFrame(frame)
+ document.getAnimations().forEach(a=>a.cancel())
+ frame=angle=speed=total=0;phrases.fill(0)
+ $('swing').removeAttribute('transform')
+ document.body.classList.remove('ouch')
+ $('hits').textContent='命中 0 次';$('speech').textContent=document.body.classList.contains('doll')?'我要选妃，谁敢挡我':'今天的烦恼，交给我吧！'
+}
+function change(doll){
+ document.body.classList.toggle('doll',doll)
+ reset()
+ $('toyBtn').classList.toggle('on',doll);$('bagBtn').classList.toggle('on',!doll)
+}
+$('bagBtn').onclick=()=>change(false);$('toyBtn').onclick=()=>change(true)
+$('reset').onclick=reset
+$('swing').onclick=()=>hit(0)
+;['punch','cat','whip'].forEach((id,i)=>$(id).onclick=()=>hit(i))
+</script>
+"""#
+let breakWindow=BreakWindow()
+
 final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     let window=NSWindow(contentRect:NSMakeRect(0,0,490,640),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
     let page=WKWebView()
@@ -915,7 +1648,7 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         page.configuration.userContentController.add(self,name:"five")
     }
     func show(){
-        if !window.isVisible && !window.isMiniaturized {page.loadHTMLString(themed(fiveHTML),baseURL:nil)}
+        if !window.isVisible && !window.isMiniaturized {page.loadHTMLString(gamePage(fiveHTML),baseURL:nil)}
         app.activate(ignoringOtherApps:true)
         window.deminiaturize(nil)
         window.makeKeyAndOrderFront(nil)
@@ -923,6 +1656,8 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     func windowWillClose(_ notification:Notification){room?.stop();room=nil}
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
         guard let text=message.body as? String else{return}
+        if text=="soloWin" {community.award(0);return}
+        if text=="netWin" {if room?.ready==true {community.award(1)};return}
         if text=="leave" {room?.stop();room=nil;return}
         if text.hasPrefix("join:"){
             let code=String(text.dropFirst(5))
@@ -1020,12 +1755,13 @@ function put(i,p){
  if(!Number.isInteger(i)||i<0||i>=225||board[i]||over()||p!==turn())return false
  board[i]=p;moves.push(i)
  win=lines(i,p).find(a=>a.stones.length>=5)?.stones||[]
+ if(win.length&&p===me)send(lan?'netWin':'soloWin')
  draw();return true
 }
 function draw(){
  cells.forEach((c,i)=>c.className=(board[i]===1?'b':board[i]===2?'w':[48,56,112,168,176].includes(i)?'star':'')+(moves.at(-1)===i?' last':'')+(win.includes(i)?' win':''))
  $('count').textContent=(me===1?'● 黑棋':'○ 白棋')+' · '+moves.length+' 手'
- $('undo').hidden=lan;$('undo').disabled=!moves.length
+ $('undo').hidden=lan;$('undo').disabled=!moves.length||over()
  $('again').disabled=lan&&(!connected||mine)
  $('again').textContent=lan?(mine?'等待同意':theirs?'同意重开':'申请重开'):'重新开始'
  $('msg').textContent=lan&&!connected?'EMQX 公共中转 · 双方输入同一随机长码':win.length?(turn()!==me?'你赢啦！':'对方获胜'):over()?'平局':turn()===me?'轮到你了':lan?'等待对方落子':'猫咪思考中…'
@@ -1072,7 +1808,7 @@ $('again').onclick=()=>{
  mine=true;send(-1);if(theirs)reset();else draw()
 }
 $('undo').onclick=()=>{
- if(lan||!moves.length)return
+ if(lan||!moves.length||over())return
  clearTimeout(ai)
  do{board[moves.pop()]=0}while(turn()!==1)
  win=[];draw()
@@ -1080,7 +1816,294 @@ $('undo').onclick=()=>{
 reset()
 </script>
 """#
+final class Tickets:NSObject,NSWindowDelegate,WKScriptMessageHandler,URLSessionTaskDelegate {
+    let window=NSWindow(contentRect:NSMakeRect(0,0,470,580),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
+    let page=WKWebView()
+    lazy var session=URLSession(configuration:.ephemeral,delegate:self,delegateQueue:.main)
+    var task:URLSessionDataTask?
+    let server=defaults.string(forKey:"ticketHost") ?? "https://cloudpaw-board.cloudpaw-ivan96660644.workers.dev"
+    override init(){
+        super.init()
+        window.title="CloudPaw · 让人暴躁的工单"
+        window.isReleasedWhenClosed=false
+        window.contentMinSize=NSSize(width:390,height:490)
+        window.contentView=page
+        window.delegate=self
+        window.center()
+        page.configuration.userContentController.add(self,name:"tickets")
+    }
+    func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void){completionHandler(nil)}
+    func show(){
+        if !window.isVisible && !window.isMiniaturized {
+            page.loadHTMLString(gamePage(ticketHTML),baseURL:nil)
+        }
+        app.activate(ignoringOtherApps:true)
+        window.deminiaturize(nil)
+        window.makeKeyAndOrderFront(nil)
+    }
+    func windowWillClose(_ notification:Notification){
+        task?.cancel();task=nil
+        page.loadHTMLString("",baseURL:nil)
+    }
+    func reply(_ error:String){
+        page.evaluateJavaScript("finish({error:"+encoded(error)+"})",completionHandler:nil)
+    }
+    func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
+        guard window.isVisible,var payload=message.body as? [String:Any],let op=payload["action"] as? String else{return}
+        guard task==nil else{return}
+        guard ["list","add","vote"].contains(op),
+              let base=URL(string:server),base.host != nil,base.user==nil,base.password==nil,
+              base.query==nil,base.fragment==nil,
+              base.scheme=="https" || server=="http://127.0.0.1:8765" else{reply("工单服务地址配置错误");return}
+        let url=base.appendingPathComponent("board")
+        payload["user"]=digest("ticket."+petID)
+        var req=URLRequest(url:url,timeoutInterval:12)
+        req.httpMethod="POST"
+        req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        req.httpBody=try? JSONSerialization.data(withJSONObject:payload)
+        let current=UUID()
+        requestID=current
+        task=session.dataTask(with:req){ [weak self] data,response,error in
+            DispatchQueue.main.async{
+                guard let self,self.requestID==current,self.task != nil else{return}
+                self.task=nil
+                guard error==nil,let data,let obj=try? JSONSerialization.jsonObject(with:data) as? [String:Any] else{self.reply("无法连接工单服务，请检查地址或网络");return}
+                if let msg=obj["error"] as? String {self.reply(msg);return}
+                guard obj["rows"] is [Any] else{self.reply("工单服务响应异常");return}
+                let text=String(decoding:data,as:UTF8.self)
+                self.page.evaluateJavaScript("finish(JSON.parse("+encoded(text)+"))",completionHandler:nil)
+            }
+        }
+        task?.resume()
+    }
+    var requestID=UUID()
+}
+let ticketHTML=#"""
+<meta charset="utf-8"><style>
+*{box-sizing:border-box}body{background:#fff9fb;margin:0;color:#413242;font:13px system-ui}
+header,nav,article,.line{display:flex;align-items:center;gap:9px}header{padding:17px 16px 6px}h2{font-size:18px;margin:0 auto 0 0}
+nav{padding:6px 16px 12px;color:#87667a;font-size:12px}nav span{margin-right:auto}
+input,button,textarea{font:inherit;border:1px solid #ead4df;background:white;color:inherit;padding:8px 11px;border-radius:11px}
+button{cursor:pointer;flex-shrink:0}button:hover,.primary{color:#812247;background:#ffdae7}button:disabled{opacity:.6;cursor:default}
+main{padding:0 16px 18px}form,article,.blank{background:white;border-radius:17px;padding:16px;border:1px solid #f0dfe6;margin-bottom:10px}
+label{display:block;margin:0 0 13px;font-weight:600}input,textarea{display:block;width:100%;margin-top:6px;font-weight:400}textarea{resize:vertical;min-height:95px}
+article{padding:14px}article div{flex:1;min-width:0;overflow-wrap:anywhere}
+b{font-size:15px}small{display:block;color:#806e7a;margin:5px 0;line-height:1.55}
+p{white-space:pre-wrap;line-height:1.6;margin:7px 0}.vote{min-width:61px;background:#fff1e7;font-size:15px}
+.vote:active{transform:scale(1.18)}.link{padding:3px 0;border:none;color:#855386;display:block;overflow-wrap:anywhere;-webkit-user-select:text;cursor:text}
+#status{color:#aa3157;padding:0 17px 10px;overflow-wrap:anywhere}#status:empty,[hidden]{display:none!important}
+.ink body{background:white;color:black;filter:grayscale(1)}.ink button,.ink article,.ink form,.ink input,.ink textarea{border:1.5px solid black}
+</style>
+<header><h2>让人暴躁的工单</h2><button id="new" class="primary" hidden>＋ 添加</button></header>
+<nav><span>公开试用 · 近 15 天 · 按爆炸票数排序</span><button id="refresh">刷新</button></nav>
+<div id="status" role="status"></div>
+<main>
+<form hidden id="editor">
+<small>公开试用板 · 任何人可查看，历史记录会保留。请只用虚构数据，勿填内部地址或个人信息。</small>
+<label>工单号 *<input id="number" required maxlength="64" placeholder="例如 INC001234"></label>
+<label>标题<input id="title" maxlength="100" placeholder="留空时显示工单号"></label>
+<label>吐槽备注<textarea id="note" maxlength="1500" placeholder="这张工单哪里让你抓狂？"></textarea></label>
+<label>ITSM 地址（仅展示，不访问）<input id="url" type="url" maxlength="2048" placeholder="https://…"></label>
+<small>团队成员可见，15 天后下榜。完整归档仅供所有者查看。请勿填写密码或客户隐私。</small>
+<div class="line"><button class="primary">发布工单</button><button type="button" id="cancel">取消</button></div></form>
+<div id="list"></div>
+</main><script>
+const $=id=>document.getElementById(id),send=data=>webkit.messageHandlers.tickets.postMessage(data)
+let online=false,busy='',rows=[],stamp=0
+function request(action,data={}){
+ if(busy)return
+ busy=action
+ $('status').textContent=!online?'连接中…':''
+ document.querySelectorAll('button:not(.link)').forEach(b=>{if(!b.disabled){b.disabled=true;b.dataset.pending='1'}})
+ send({action,...data})
+}
+function finish(data){
+ const op=busy;busy=''
+ document.querySelectorAll('[data-pending]').forEach(b=>{b.disabled=false;delete b.dataset.pending})
+ if(data.error){$('status').textContent=data.error;return}
+ if(op==='add')$('editor').reset()
+ online=true;rows=data.rows;stamp=data.now
+ $('editor').hidden=true;$('list').hidden=false
+ $('new').hidden=$('refresh').hidden=false
+ $('status').textContent=op==='add'?'工单已发布':op==='vote'?'已投一票':''
+ render()
+}
+function render(){
+ const list=$('list');list.replaceChildren()
+ if(!rows.length){list.innerHTML='<div class="blank">最近 15 天还没有工单。点「添加」来吐槽吧。</div>';return}
+ rows.forEach((r,i)=>{
+  const article=document.createElement('article')
+  article.innerHTML='<div><b></b><small></small><p></p><small class="link"></small></div><button class="vote"></button>'
+  const q=t=>article.querySelector(t)
+  q('b').textContent=(i+1)+'　'+(r.title.trim()||r.number)
+  q('small').textContent=(r.title.trim()?r.number+' · ':'')+new Date(r.created*1000).toLocaleDateString()+' · 还剩 '+Math.ceil((r.created+1296000-stamp)/86400)+' 天'
+  q('p').textContent=r.note
+  q('.link').hidden=!r.url;q('.link').textContent=r.url?'ITSM · '+r.url:''
+  const vote=q('.vote')
+  vote.textContent='💥 '+r.votes;vote.disabled=!!r.voted
+  vote.title=r.voted?'已投票':'投一票'
+  vote.onclick=()=>request('vote',{ticket:r.id})
+  list.appendChild(article)
+ })
+}
+$('new').onclick=()=>{$('editor').hidden=false;$('new').hidden=$('refresh').hidden=true;$('list').hidden=true;$('number').focus()}
+$('cancel').onclick=()=>{$('editor').hidden=true;$('new').hidden=$('refresh').hidden=false;$('list').hidden=false}
+$('editor').onsubmit=e=>{
+ e.preventDefault()
+ const data={}
+ for(const k of ['number','title','note','url'])data[k]=$(k).value.trim()
+ if(!data.number){$('status').textContent='请填写工单号';return}
+ request('add',data)
+}
+$('refresh').onclick=()=>request('list')
+request('list')
+setInterval(()=>{if(online&&!busy&&$('editor').hidden&&!document.hidden)request('list')},15000)
+</script>
+"""#
+let tickets=Tickets()
+
 let fiveWindow=FiveWindow()
+// A separate nonactivating panel keeps the effect transparent to mouse events.
+final class GlassEffect {
+    let overlay=NSPanel(contentRect:NSMakeRect(0,0,840,680),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+    let page=WKWebView()
+    var cleanup:DispatchWorkItem?
+    init(){
+        overlay.isOpaque=false
+        overlay.backgroundColor = .clear
+        overlay.hasShadow=false
+        overlay.ignoresMouseEvents=true
+        overlay.hidesOnDeactivate=false
+        overlay.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
+        overlay.level=NSWindow.Level(rawValue:NSWindow.Level.floating.rawValue+1)
+        page.setValue(false,forKey:"drawsBackground")
+        overlay.contentView=page
+        page.loadHTMLString(glassHTML,baseURL:nil)
+    }
+    func dismiss(){
+        cleanup?.cancel()
+        overlay.orderOut(nil)
+        page.evaluateJavaScript("stopGlass()",completionHandler:nil)
+    }
+    func play(_ smash:Bool){
+        guard !napping,!dragging else{return}
+        if mini {toggleMini()}
+        dismiss()
+        peek=false;hide=0;askingUntil=0;loafUntil=0
+        target=bounded(panel.frame.origin)
+        panel.setFrameOrigin(target)
+        let duration=smash ? 4.6:2.6
+        emoteUntil=Date.timeIntervalSinceReferenceDate+duration
+        nextAction=emoteUntil
+        let dir=panel.frame.midX > (panel.screen?.visibleFrame.midX ?? 0) ? -1:1
+        let impact=NSPoint(x:panel.frame.midX+CGFloat(dir)*31,y:target.y+66)
+        overlay.setFrameOrigin(NSPoint(x:impact.x-420,y:impact.y-340))
+        overlay.orderFrontRegardless()
+        page.evaluateJavaScript("playGlass(\(smash),\(dir),\(ink))",completionHandler:nil)
+        js("act('idle',1);knockFace(\(smash),\(dir))")
+        let work=DispatchWorkItem{[weak self] in self?.overlay.orderOut(nil)}
+        cleanup=work
+        DispatchQueue.main.asyncAfter(deadline:.now()+duration,execute:work)
+    }
+}
+let glassHTML=#"""
+<meta charset="utf-8"><style>body{margin:0;overflow:hidden}canvas{display:block;width:840px;height:680px}</style>
+<canvas></canvas>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const ratio=Math.min(2,window.devicePixelRatio||1)
+canvas.width=840*ratio;canvas.height=680*ratio
+ctx.setTransform(ratio,0,0,ratio,420*ratio,340*ratio)
+const tau=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=n=>Math.max(0,Math.min(1,n))
+let raf=0
+function stopGlass(){cancelAnimationFrame(raf);ctx.clearRect(-420,-340,840,680)}
+function fracture(){
+ const lines=[],spokes=[]
+ for(let i=0;i<13;i++){
+   let a=tau*(i+rand(-.32,.32))/13
+   const arm=[[0,0]],length=rand(170,350)
+   for(let j=1;j<=12;j++){
+     const r=length*Math.pow(j/12,1.55)
+     a+=rand(-.105,.105)
+     const x=r*Math.cos(a),y=r*Math.sin(a)
+     arm.push([x,y])
+     if(j>3&&Math.random()<.42){
+       const b=a+rand(.35,.87)*(Math.random()<.5?1:-1),l=rand(12,55)
+       lines.push([[x,y],[x+Math.cos(b)*l*.5,y+Math.sin(b)*l*.5],[x+Math.cos(b+.18)*l,y+Math.sin(b+.18)*l]])
+     }
+   }
+   spokes.push(arm);lines.push(arm)
+ }
+ spokes.forEach((a,i)=>{
+   for(const j of [2,4,6,8]){
+     if(j>2&&Math.random()<.36)continue
+     const b=spokes[(i+1)%spokes.length][j+(i%2)]
+     lines.push([a[j],[(a[j][0]+b[0])*.48,(a[j][1]+b[1])*.48],b])
+   }
+ })
+ return lines
+}
+function paw(x,y,size,angle,ink){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(size,size)
+ ctx.lineWidth=2;ctx.strokeStyle='#28202a';ctx.fillStyle='white'
+ ctx.beginPath();ctx.moveTo(-13,21);ctx.bezierCurveTo(-14,11,-24,5,-18,-5)
+ ctx.quadraticCurveTo(-15,-12,-10,-9);ctx.bezierCurveTo(-12,-23,-2,-23,0,-15)
+ ctx.bezierCurveTo(5,-24,14,-19,11,-10);ctx.bezierCurveTo(22,-14,23,4,15,10)
+ ctx.quadraticCurveTo(14,24,8,24);ctx.quadraticCurveTo(-6,27,-13,21);ctx.fill();ctx.stroke()
+ ctx.fillStyle=ink?'#333':'#ff90a9'
+ for(const [x,y,r] of [[-13,-2,3],[-5,-11,3.4],[6,-11,3.4],[14,-2,3],[0,6,7]]){
+   ctx.beginPath();ctx.ellipse(x,y,r,r*.94,0,0,tau);ctx.fill()
+ }
+ ctx.restore()
+}
+function playGlass(smash,dir,ink){
+ stopGlass()
+ const start=performance.now(),hits=smash?[850]:[500,1030,1560],lines=smash?fracture():[]
+ const chips=Array.from({length:25},()=>[rand(-215,215),rand(-300,25),rand(2,8)])
+ function draw(now){
+   const t=now-start,age=t-hits[0]
+   ctx.clearRect(-420,-340,840,680)
+   ctx.save()
+   if(smash&&age>=0){
+     ctx.globalAlpha=clamp((3500-age)/760)
+     ctx.save();ctx.beginPath();ctx.arc(0,0,Math.min(417,age*1.65),0,tau);ctx.clip()
+     for(const [off,color,w] of [[1,'rgba(20,26,39,.58)',2],[0,'rgba(248,253,255,.96)',1.1]]){
+       ctx.beginPath()
+       for(const l of lines){
+         ctx.moveTo(l[0][0]+off,l[0][1]+off)
+         for(const [x,y] of l.slice(1))ctx.lineTo(x+off,y+off)
+       }
+       ctx.lineWidth=w;ctx.strokeStyle=color;ctx.stroke()
+     }
+     ctx.restore()
+     if(age<950)for(const [vx,vy,r] of chips){
+       const u=age/1000
+       ctx.save();ctx.translate(vx*u,vy*u+580*u*u);ctx.rotate(vx*u*.065)
+       ctx.globalAlpha=1-u;ctx.fillStyle=ink?'white':'#dff8ff';ctx.strokeStyle='#65727e'
+       ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r,0);ctx.lineTo(-r,r*1.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
+     }
+   }
+   for(const hit of hits){
+     const u=(t-hit)/570
+     if(u<0||u>1)continue
+     ctx.globalAlpha=1-u
+     ctx.strokeStyle=ink?'white':'#ffadc8';ctx.lineWidth=2.4
+     ctx.shadowColor='#49394e';ctx.shadowBlur=3
+     ctx.beginPath();ctx.arc(0,0,13+u*53,0,tau);ctx.stroke()
+   }
+   ctx.restore()
+   const phase=smash?clamp(1-Math.abs(t-850)/260):Math.max(0,...hits.map(h=>1-Math.abs(t-h)/230))
+   const f=clamp(t/300)*clamp((hits[hits.length-1]+500-t)/330)
+   if(f>0)paw(-dir*10*(1-phase),12+22*(1-f)-phase*12,f*(.65+phase*(smash?.79:.38)),dir*(.35-.24*phase),ink)
+   if(t<(smash?4400:2350))raf=requestAnimationFrame(draw)
+   else stopGlass()
+ }
+ raf=requestAnimationFrame(draw)
+}
+</script>
+"""#
+let glass=GlassEffect()
+
 
 final class Actions:NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ m:NSMenu){
@@ -1097,10 +2120,6 @@ final class Actions:NSObject, NSMenuDelegate {
         add(follow ? "✓ 跟随当前窗口" : "跟随当前窗口",2)
         add("连续工作 "+timeText(streak),0)
         m.items.last?.isEnabled=false
-        add("伸个懒腰",3)
-        m.items.last?.isEnabled = !napping
-        add("摊成一团",5)
-        m.items.last?.isEnabled = !napping
         add(napping ? "熟睡中 · 连点三次唤醒":"趴着睡一会儿",4)
         m.items.last?.isEnabled = !napping
         func group(_ title:String,_ entries:[(String,Int)]){
@@ -1112,10 +2131,10 @@ final class Actions:NSObject, NSMenuDelegate {
                 item.target=self
             }
         }
-        group("表情与动作",emotes.indices.map{(emotes[$0],30+$0)})
-        group("形象",[(ink ? "果冻猫":"✓ 果冻猫",60),(ink ? "✓ 线条小猫":"线条小猫",61)])
-        group("小游戏",[("五子棋",20)])
-        group("性格 · "+types[personality],types.indices.map{(types[$0],10+$0)})
+        group("表情与动作",[("轻敲屏幕",22),("敲碎屏幕",23),("摊成一团",5)]+emotes.indices.map{(emotes[$0],100+$0)})
+        group("形象",[(ink ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71)])
+        group("小游戏",[("五子棋",20),("工作受气包",21),("让人暴躁的工单",24)])
+
         for i in keys.indices {
             let n=defaults.integer(forKey:keys[i])
             var choices=[20,30,45,60,90].map{("\($0) 分钟",1000*(i+1)+$0)}
@@ -1126,39 +2145,47 @@ final class Actions:NSObject, NSMenuDelegate {
         m.addItem(.separator())
         add(mini ? "恢复猫咪":"最小化为图标",7)
         add("个人资料",8)
+        add("检查更新…",208)
         add("下班并退出",6)
     }
     @objc func choose(_ item:NSMenuItem){
+        interacted()
         let id=item.tag
+        if glass.overlay.isVisible {glass.dismiss()}
         switch id {
+        case 208: checkRelease(manual:true)
         case 1: tick();running.toggle();streak=0;defaults.set(!running,forKey:"paused");save();display()
         case 2: follow.toggle();defaults.set(follow,forKey:"follow");target=home
         case 5:
+            guard !napping else{return}
             if mini {toggleMini()}
             peek=false;hide=0;target=bounded(cloudPawWindow.frame.origin)
             loafUntil=Date.timeIntervalSinceReferenceDate+8
             nextAction=loafUntil
             js("act('flat',8000)")
         case 4: beginNap()
-        case 3:
-            nextAction=Date.timeIntervalSinceReferenceDate+3
-            js("act('stretch',2900)")
-        case 30...50: performEmote(id-30)
-        case 60,61:
-            ink=id==61
+        case 100...140: performEmote(id-100)
+        case 70,71:
+            ink=id==71
             defaults.set(ink,forKey:"inkCat")
             let apply="document.documentElement.classList.toggle('ink',\(ink))"
             js(apply)
             profile.view.evaluateJavaScript(apply,completionHandler:nil)
             fiveWindow.page.evaluateJavaScript(apply,completionHandler:nil)
+            breakWindow.page.evaluateJavaScript(apply,completionHandler:nil)
+            tickets.page.evaluateJavaScript(apply,completionHandler:nil)
+        case 22,23: glass.play(id==23)
+        case 24: tickets.show()
+        case 21: breakWindow.show()
         case 20: fiveWindow.show()
         case 9: recallCat()
         case 7: toggleMini()
         case 8: if mini {toggleMini()};profile.show()
         case 6: save();app.terminate(nil)
-        case 10...14:
-            personality=id-10;defaults.set(personality,forKey:"personality")
-            target=home;nextAction=0;touched=0;js("act('idle',1)")
+        case 10...15:
+            if id != 15 {defaults.set(id-10,forKey:"personality")}
+            defaults.set(id != 15,forKey:"fixedMood")
+            target=home;nextAction=0;nextGesture=0;touched=Date.timeIntervalSinceReferenceDate;js("act('idle',1)")
         default:
             let i=id/1000-1
             guard keys.indices.contains(i) else{return}
@@ -1186,30 +2213,55 @@ struct TapSeries {
     var count=0
     var last = -Double.infinity
     mutating func tap(_ time:Double)->Int {
-        count=time-last<=1.5 ? min(5,count+1):1
+        count=time-last<=1.5 ? min(7,count+1):1
         last=time
         return count
     }
 }
+struct SecretClicks {
+    var first = -Double.infinity
+    var count=0
+    mutating func hit(_ now:Double)->Bool {
+        if count==0 || now-first>1.5 {first=now;count=0}
+        count+=1
+        if count==3 {count=0;return true}
+        return false
+    }
+}
 final class Touch:NSView {
+    var secretClicks=SecretClicks()
     var series=TapSeries()
     var pending:Timer?
     var answered=false
+    var gripStart=0.0
     var start = NSPoint.zero
     var base = NSPoint.zero
     override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
     override func mouseDown(with event:NSEvent){
+        secretClicks=SecretClicks()
+        if glass.overlay.isVisible {glass.dismiss()}
         start = NSEvent.mouseLocation
         base = cloudPawWindow.frame.origin
         pending?.invalidate()
         answered=Date.timeIntervalSinceReferenceDate<askingUntil && !napping && !mini
         askingUntil=0
-        lastPaw=Date.timeIntervalSinceReferenceDate
-        if emoteUntil>lastPaw {emoteUntil=0;js("act('idle',1)")}
+        interacted()
+        if answered {
+            series=TapSeries()
+            gripStart=event.timestamp
+            dragging=true
+            js("holdPaw(\(personality))")
+            return
+        }
+        if emoteUntil>Date.timeIntervalSinceReferenceDate {emoteUntil=0;js("act('idle',1)")}
         dragging = true
     }
     override func mouseDragged(with event:NSEvent){
         let p = NSEvent.mouseLocation
+        if answered {
+            js("movePaw(\(p.x-start.x),\(p.y-start.y))")
+            return
+        }
         if pulling || hypot(p.x-start.x,p.y-start.y)>4 {
             if mini {target=bounded(NSPoint(x:base.x+p.x-start.x,y:base.y+p.y-start.y));cloudPawWindow.setFrameOrigin(target);return}
             follow = false
@@ -1218,11 +2270,18 @@ final class Touch:NSView {
         }
     }
     override func mouseUp(with event:NSEvent){
+        interacted()
         dragging = false
         let p = NSEvent.mouseLocation
         let wasPulled=pulling
         pulling=false
         touched=Date.timeIntervalSinceReferenceDate;nextAction=touched+4
+        if answered {
+            answered=false
+            emoteUntil=touched+3.5
+            named("releasePaw(\(personality),\(event.timestamp-gripStart))")
+            return
+        }
         if wasPulled || hypot(p.x-start.x,p.y-start.y)>4 {
             series=TapSeries()
             if !mini {js("classes.remove('pull');jig()")}
@@ -1230,6 +2289,7 @@ final class Touch:NSView {
         }
         if mini {toggleMini();return}
         target=cloudPawWindow.frame.origin
+        if personality==1 {nextGesture=touched+4}
         if napping {tapPuff(event.timestamp);return}
         let count=series.tap(event.timestamp)
         hide=0;peek=false
@@ -1246,7 +2306,10 @@ final class Touch:NSView {
     }
     override func rightMouseDown(with event:NSEvent){
         pending?.invalidate();series=TapSeries()
-        profile.show(menu:true)
+        let secret=secretClicks.hit(event.timestamp)
+        if secret || !profile.menuMode || !profile.card.isVisible || profile.moodMode {
+            profile.show(menu:true,secret:secret)
+        }
     }
 }
 panel.contentView!.addSubview(Touch(frame:panel.contentView!.bounds))
@@ -1260,4 +2323,9 @@ signal(SIGTERM,SIG_IGN)
 let stopSignal=DispatchSource.makeSignalSource(signal:SIGTERM,queue:.main)
 stopSignal.setEventHandler {save();defaults.synchronize();app.terminate(nil)}
 stopSignal.resume()
+community.start()
+if Bundle.main.bundleIdentifier=="local.cloudpaw.pet" {
+    DispatchQueue.main.asyncAfter(deadline:.now()+10){checkRelease(manual:false)}
+    Timer.scheduledTimer(withTimeInterval:86400,repeats:true){_ in checkRelease(manual:false)}
+}
 app.run()
