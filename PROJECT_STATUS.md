@@ -1,3 +1,5 @@
+## 2026-12-18 右键资料卡加入检查更新
+右键资料卡的菜单行新增「检查更新」（事件 208），点击后卡片的默认分支调用 `actions.choose(208)` → `checkRelease(manual:true)`；此前入口只在顶部菜单栏菜单里。备份 `main.swift.before-card-update-*`。Swift typecheck、内嵌脚本语法 6/6、DOM 模拟通过；dev.sh 已重建重启（16:39）。开发版不是 `.app` 且版本已是 1.3.1，只会显示「已是最新版本」或打开网页；测试一键更新需运行版本号为 1.3.0 的 `~/Applications/CloudPawTest.app`。
 ## 2026-12-18 发布 v1.3.1
 - 版本号升至 `1.3.1`，包含菜单一键更新与五子棋「复制邀请信息」；更新 README、AGENTS.md、CLAUDE.md 与 PROJECT_STATUS。
 - 已验证：`swiftc -typecheck`、内嵌脚本语法 6/6、DOM 模拟、`node tests/traits.mjs`、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.1 与标识 `local.cloudpaw.pet`。`dist/CloudPaw-macOS.zip` SHA-256 `6c5f6d81d375da7799274a6892a1da36a86c950a510ffa5cb26a8e44c351d7c1`。
@@ -12,6 +14,16 @@
 - 已验证：`swiftc -typecheck`、内嵌脚本语法（6/6）、DOM 模拟、`node tests/traits.mjs`（jelly 41 / ink 41 / salary 65 / milk 77 / pup 65）、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.0 与标识 `local.cloudpaw.pet`。`dist/CloudPaw-macOS.zip` SHA-256 `9d5005dd2d56b1d6fa8ef130b7327ba282d15fcd96cc131e0e037c3e48cefd12`。
 - 待人工验收：五形象各动作实机观感、双端联网排行榜、双击/单击/睡眠唤醒、下班提醒实际时间触发。
 
+## 2026-12-18 发布 v1.3.2
+- 版本号升至 `1.3.2`，包含右键资料卡「检查更新」入口、五子棋落子颜色提示与 Excel 棋盘、访客痛扁与「狂扁小朋友」榜；README、AGENTS.md、CLAUDE.md 已同步。
+- 已验证：`swiftc -typecheck`、内嵌脚本语法 6/6、`node tests/traits.mjs`、DOM 模拟、`/tmp/cp-five-now.js`、`git diff --check`、`unzip -t`、`codesign --verify --strict`、`lipo -archs`（x86_64 arm64）、Info.plist 版本 1.3.2 与标识 `local.cloudpaw.pet`。
+- 待人工验收：应用内从 1.3.1 一键更新到 1.3.2、五子棋颜色提示与 Excel 棋盘实机观感、访客痛扁与双端狂扁榜同步。
+
+## 2026-12-18 五子棋落子颜色提示、Excel 棋盘与访客痛扁榜
+- 五子棋：`draw()` 在页头新增 `#side` 徽标与 `#msg`/`#count` 文案，始终显示「你执黑子/白子」及是否「即将落子」；单机固定执黑，联网由 `me` 决定。底部新增「Excel 棋盘」按钮切换 `body.excel`（A–O 列标、1–15 行号、细网格线、绿色选中框），偏好写入 `fiveExcel`（`FiveWindow` 处理 `excel:1/0`）。
+- 访客痛扁：`Visit` 增加 `VisitTouch` 透明事件层，`render()` 每帧调用 `visit.track()` 用访客页 `frame()` 命中测试切换 `panel.ignoresMouseEvents`；点击触发访客 `knockFace(true,dir)`、表情与气泡并调用 `community.whack(guestHandle)`。`Community.receive` 在 `reply` 时把 `friendHandle` 传入 `visit.arrive`。
+- 狂扁榜：本机 `whackBoard` 以 `attackerHandle+victimHandle`（24 位大写十六进制）为键保存次数，保留消息 `whack/<键>` 同步（PawRoom 保留消息过滤加入 `whack/`），只接受 1–999999 并取较大值；就绪和 90 秒周期重发本端记录。「排行榜」页新增「狂扁小朋友」入口（`-14`），按次数倒序显示「A 狂扁 B 的宠物 N 次」，别名沿用 `friendAliases`，未知 handle 显示前 8 位。
+- 备份 `main.swift.before-gomoku-excel-whack-1797584649`。已验证：`swiftc -typecheck`、内嵌脚本语法 6/6、`node tests/traits.mjs`、`/tmp/paw-sim2.js`、新增 `/tmp/cp-five-now.js`（落子颜色提示、Excel 切换与持久化消息、黑白方消息）、`git diff --check`；dev.sh 已自动重建重启。待实机验收：五子棋页面实际显示与 Excel 棋盘观感、访客宠物点击命中与痛扁动画、双端狂扁榜同步。
 # CloudPaw 进度
 ## 2026-12-17
 原版已有悬浮、跟随、拖动、点击、菜单、每日工时和运动提醒。原始源码与程序保存在 main.swift.original 和 CloudPaw.original，原 main.swift.bak 保留。

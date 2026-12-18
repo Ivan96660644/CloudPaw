@@ -5,7 +5,7 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.3.1"
+let releaseVersion = "1.3.2"
 let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
 let updateZip = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest/download/CloudPaw-macOS.zip")!
 var checkingRelease=false, installingRelease=false
@@ -1680,6 +1680,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         state["aliases"]=community.aliases
         state["id"]=petID;state["scores"]=community.wins;state["handle"]=community.handle
         state["guest"]=visit.guest?.name ?? "";state["online"]=community.online
+        state["whacks"]=community.whacks
         state["enabled"]=community.enabled;state["items"]=accessories;state["wear"]=outfit
         state["protectedNames"]=community.localNames
         let json=String(decoding:try! JSONSerialization.data(withJSONObject:state),as:UTF8.self).replacingOccurrences(of:"<",with:"\\u003c")
@@ -1820,21 +1821,34 @@ function row(icon,title,id,hint='',disabled=false){
 }
 let section=0
 function notice(text){if($('notice'))$('notice').textContent=text}
-function socialUpdate(scores,online,names){
- s.scores=scores;s.online=online;s.protectedNames=names
+function socialUpdate(scores,online,names,whacks){
+ s.scores=scores;s.online=online;s.protectedNames=names;if(whacks)s.whacks=whacks
  if(section===-10)ranking()
  if(section===-11&&online&&$('notice')?.textContent==='正在连接中转…')notice('已连接 · 对方需要在线')
  if(section===-13&&$('local'))$('local').textContent=names.join('、');if(section===-13)notice('已添加 '+names.length+' 个名字 · '+(online?'已连接':'等待同步'))
+ if(section===-14)whackRanking()
 }
 function ranking(){
  const won=p=>p[1]||0,lost=p=>Math.min(0,p[3]||0),net=p=>won(p)+lost(p),mine=s.scores[s.handle]||[]
  const rows=Object.entries({...{[s.handle]:[0,0,0,0]},...s.scores}).sort((a,b)=>net(b[1])-net(a[1])||won(b[1])-won(a[1])||a[0].localeCompare(b[0]))
- main.innerHTML=row('‹','五子棋联网榜',-6,'返回')+'<small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+won(mine)+' · 我的负局 '+lost(mine)+' · 前 100 名'+'</small><div id="list"></div>'
+ main.innerHTML=row('‹','五子棋联网榜',-6,'返回')+row('✦','狂扁小朋友',-14,'次数榜  ›')+'<small>'+(s.online?'已连接':'本地缓存')+' · 我的胜局 '+won(mine)+' · 我的负局 '+lost(mine)+' · 前 100 名'+'</small><div id="list"></div>'
  const list=$('list')
  rows.slice(0,100).forEach(([id,points],i)=>{
    const entry=document.createElement('div')
    entry.className='score'
    entry.textContent=(i+1)+'　'+(id===s.handle?'我 · ':'')+(s.aliases[id]||id.slice(0,8))+'　　 '+won(points)+' 胜 '+lost(points)+' 负'
+   list.appendChild(entry)
+ })
+}
+function whackRanking(){
+ const name=h=>h===s.handle?'我':(s.aliases[h]||h.slice(0,8))
+ const rows=Object.entries(s.whacks||{}).filter(([k,n])=>k.length===24&&Number.isInteger(n)&&n>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))
+ main.innerHTML=row('‹','狂扁小朋友',-10,'返回')+'<small>'+(s.online?'已连接':'本地缓存')+' · 谁打了谁的宠物 · 次数越多越靠前 · 前 100 名</small><div id="list"></div>'
+ const list=$('list')
+ rows.slice(0,100).forEach(([k,n],i)=>{
+   const entry=document.createElement('div')
+   entry.className='score'
+   entry.textContent=(i+1)+'　'+name(k.slice(0,12))+' 狂扁 '+name(k.slice(12))+' 的宠物　　'+n+' 次'
    list.appendChild(entry)
  })
 }
@@ -1844,13 +1858,14 @@ function markOutfit(){
 function socialPage(id){
  section=id
  if(id===-10){ranking();return}
+ if(id===-14){whackRanking();return}
  if(id===-11){
  main.innerHTML=row('‹','找好友',-6,'返回')+'<h4>我的宠物 ID</h4><div class="row"><input readonly id="mine"><button class="save" onclick="send(202)">复制</button></div><small>仅分享给可信好友。持有 ID 的人可在你在线时邀请分身，看到昵称、形象与装扮。</small>'+row('◎','允许好友邀请',203,s.enabled?'已开启':'已关闭')+'<hr><h4>邀请好友的宠物</h4><div class="row"><input id="friend" maxlength="20" placeholder="粘贴好友 ID"><button class="save" id="invite">邀请</button></div><small id="notice"></small>'
  $('mine').value=s.id
  $('invite').onclick=()=>send(204,$('friend').value)
  notice(s.online?'已连接 · 对方需要在线':'正在连接中转…')
  if(s.guest){
-   main.insertAdjacentHTML('beforeend','<h4 id="visiting"></h4>'+row('♡','一起聊天',205)+row('☆','友好切磋',206)+row('↗','送好友回家',207))
+   main.insertAdjacentHTML('beforeend','<h4 id="visiting"></h4>'+row('♡','一起聊天',205)+row('☆','友好切磋',206)+row('↗','送好友回家',207)+'<small>点击屏幕上的好友宠物，可以痛扁它并记入「狂扁小朋友」榜。</small>')
    $('visiting').textContent=s.guest+' 正在做客'
  }
  return
@@ -1912,7 +1927,7 @@ function render(){
  row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
  '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':s.pup?'大耳狗':s.milk?'奶茶鼠':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+
  '<hr>'+s.labels.map((t,i)=>row(['✧','♧','◉'][i],t+'提醒',-3-i,s.minutes[i]+' 分钟  ›')).join('')+
- '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
+ '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('⟳','检查更新',208)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
  update(s.today,s.session,...s.counts)
 }
@@ -2171,7 +2186,7 @@ func behave(){
 var checkedWeb=false
 func render(){
     guard blockers.isEmpty else{return}
-    if visit.guest != nil {visit.place()}
+    if visit.guest != nil {visit.place();visit.track()}
     let before=panel.frame.origin
     let canRun=personality==0 && !peek && !mini && !napping && !dragging && !profile.card.isVisible
     if !dragging {
@@ -2287,7 +2302,7 @@ final class PawRoom {
                     let route=String(decoding:body[2..<(n+2)],as:UTF8.self)
                     guard route.hasPrefix(prefix) else{continue}
                     let path=String(route.dropFirst(prefix.count))
-                    if type==49 && !path.hasPrefix("rank/") && !path.hasPrefix("loss/") && !path.hasPrefix("shield/"){continue}
+                    if type==49 && !path.hasPrefix("rank/") && !path.hasPrefix("loss/") && !path.hasPrefix("shield/") && !path.hasPrefix("whack/"){continue}
                     sharedFeed(path,String(decoding:body.dropFirst(n+2),as:UTF8.self));continue
                 }
                 guard type==48 else{continue}
@@ -2391,6 +2406,7 @@ final class Community {
     func ownScore()->[Int] {Community.tally(wins[handle] ?? [])}
     var enabled = !defaults.bool(forKey:"hideFromFriends")
     var aliases=defaults.dictionary(forKey:"friendAliases") as? [String:String] ?? [:]
+    var whacks=defaults.dictionary(forKey:"whackBoard") as? [String:Int] ?? [:]
     var pendingID="",nonce=""
     var online:Bool {bus?.subscribed==true && bus?.stopped==false}
     var previousReply=Date.distantPast
@@ -2414,11 +2430,24 @@ final class Community {
         post("rank/"+handle,"\(w[0]),\(w[1])",keep:true)
         post("loss/"+handle,"\(w[2]),\(w[3])",keep:true)
     }
+    func sendWhacks(){
+        for (key,n) in whacks where key.count==24 && key.hasPrefix(handle) {post("whack/"+key,"\(n)",keep:true)}
+    }
+    func whack(_ victim:String){
+        let target=victim.uppercased()
+        guard target.count==12,target != handle,target.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)}) else{return}
+        let key=handle+target
+        let count=min(999999,(whacks[key] ?? 0)+1)
+        whacks[key]=count
+        defaults.set(whacks,forKey:"whackBoard")
+        post("whack/"+key,"\(count)",keep:true)
+        refresh()
+    }
     func scheduleSync(){
         syncTimer?.invalidate()
         syncTimer=Timer.scheduledTimer(withTimeInterval:90,repeats:true){[weak self] _ in
             guard let self,self.online else{return}
-            self.sendScore()
+            self.sendScore();self.sendWhacks()
         }
     }
     func award(_ index:Int,loss:Bool=false){
@@ -2445,7 +2474,7 @@ final class Community {
     }
     func receive(_ path:String,_ value:String){
         if path=="ready" {
-            sendScore();scheduleSync()
+            sendScore();sendWhacks();scheduleSync()
             for name in localNames.prefix(100){post("shield/"+shieldHash(name),"1",keep:true)}
             refresh();return
         }
@@ -2470,6 +2499,11 @@ final class Community {
             var old=Community.tally(wins[id] ?? []),new=old
             new[2]=min(a,old[2]);new[3]=min(b,old[3])
             if old != new {wins[id]=new;defaults.set(wins,forKey:"fiveStandings");refresh()}
+        case "whack":
+            guard id.count==24,let n=Int(value),(1...999999).contains(n),whacks.count<5000 || whacks[id] != nil else{return}
+            let attacker=String(id.prefix(12)),victim=String(id.suffix(12))
+            guard attacker != victim,attacker.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)}),victim.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)}) else{return}
+            if (whacks[id] ?? 0) < n {whacks[id]=n;defaults.set(whacks,forKey:"whackBoard");refresh()}
         case "ask":
             guard enabled,id==digest("find."+petID),UUID(uuidString:value) != nil,Date().timeIntervalSince(previousReply)>0.6 else{return}
             previousReply=Date()
@@ -2481,7 +2515,7 @@ final class Community {
             aliases[friendHandle]=pet.name
             defaults.set(aliases,forKey:"friendAliases")
             pendingID="";nonce=""
-            profile.card.close();visit.arrive(pet)
+            profile.card.close();visit.arrive(pet,handle:friendHandle)
         default:break
         }
     }
@@ -2500,15 +2534,24 @@ final class Community {
     }
     func notice(_ msg:String){profile.view.evaluateJavaScript("notice("+encoded(msg)+")",completionHandler:nil)}
     func refresh(){
-        if profile.card.isVisible {profile.view.evaluateJavaScript("socialUpdate(\(encoded(wins)),\(online),\(encoded(localNames)))",completionHandler:nil)}
+        if profile.card.isVisible {profile.view.evaluateJavaScript("socialUpdate(\(encoded(wins)),\(online),\(encoded(localNames)),\(encoded(whacks)))",completionHandler:nil)}
     }
 }
 let community=Community()
 
+final class VisitTouch:NSView {
+    var onDown:(()->Void)?
+    override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
+    override func mouseDown(with event:NSEvent){onDown?()}
+}
+
 final class Visit {
     let panel=NSPanel(contentRect:NSMakeRect(0,0,224,222),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
     let page=WKWebView()
+    let touch=VisitTouch()
     var guest:Visitor?
+    var guestHandle=""
+    var hits=0
     var spar=false,turn=0
     var next=0.0
     init(){
@@ -2516,10 +2559,14 @@ final class Visit {
         panel.level = .floating;panel.ignoresMouseEvents=true;panel.hidesOnDeactivate=false
         panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
         page.setValue(false,forKey:"drawsBackground");panel.contentView=page
+        touch.frame=page.bounds;touch.autoresizingMask=[.width,.height]
+        touch.onDown={[weak self] in self?.whack()}
+        page.addSubview(touch)
     }
-    func arrive(_ pet:Visitor){
+    func arrive(_ pet:Visitor,handle:String=""){
         interacted()
-        guest=pet;turn=0;spar=false;next=Date.timeIntervalSinceReferenceDate+1
+        guest=pet;guestHandle=handle;hits=0;turn=0;spar=false;next=Date.timeIntervalSinceReferenceDate+1
+        panel.ignoresMouseEvents=true
         if mini {toggleMini()}
         hide=0;peek=false
         target=bounded(cloudPawWindow.frame.origin)
@@ -2527,7 +2574,26 @@ final class Visit {
         page.loadHTMLString(html,baseURL:nil)
         place()
     }
-    func leave(){guest=nil;panel.orderOut(nil);nextAction=Date.timeIntervalSinceReferenceDate+2}
+    func leave(){guest=nil;guestHandle="";hits=0;panel.ignoresMouseEvents=true;panel.orderOut(nil);nextAction=Date.timeIntervalSinceReferenceDate+2}
+    func track(){
+        guard guest != nil,panel.isVisible else{panel.ignoresMouseEvents=true;return}
+        let p=panel.mouseLocationOutsideOfEventStream
+        page.evaluateJavaScript("frame(\(p.x),\(222-p.y),false,0,false,false,0,0,0,0)"){[weak self] value,_ in
+            guard let self,self.guest != nil else{return}
+            self.panel.ignoresMouseEvents = value as? Bool != true
+        }
+    }
+    func whack(){
+        guard let pet=guest,panel.isVisible else{return}
+        interacted()
+        hits+=1
+        let dir=panel.frame.midX>cloudPawWindow.frame.midX ? 1:-1
+        let lines=["哎哟！别打头……","痛痛痛！我错了！","轻一点啦！","呜……我只是来做客的！","再打我要告状了！"]
+        let line=lines[(hits-1)%lines.count]
+        page.evaluateJavaScript("knockFace(true,\(dir));if(!isPup())expression(8);(function(){const old=window.petName;window.petName=\(encoded(pet.name));say(\(encoded(line)),1500);window.petName=old})()",completionHandler:nil)
+        community.whack(guestHandle)
+        next=Date.timeIntervalSinceReferenceDate+1.3
+    }
     func place(){
         guard guest != nil else{return}
         guard !mini,let f=cloudPawWindow.screen?.visibleFrame else{panel.orderOut(nil);return}
@@ -2781,6 +2847,7 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
             NSPasteboard.general.setString(String(text.dropFirst(5)),forType:.string)
             page.evaluateJavaScript("copied()",completionHandler:nil);return
         }
+        if text.hasPrefix("excel:"){defaults.set(text=="excel:1",forKey:"fiveExcel");return}
         if text=="leave" {room?.stop();room=nil;return}
         if text.hasPrefix("join:"){
             let code=String(text.dropFirst(5))
@@ -2802,8 +2869,13 @@ button{cursor:pointer}button:hover,.on{background:#ffdfeb;border-color:#f2a9c5;c
 button:disabled{opacity:.5;cursor:default}
 form[hidden]{display:none}input{flex:1;min-width:0;text-transform:uppercase;-webkit-user-select:text}
 #msg{height:35px;line-height:32px;color:#8c4667}
+#side{font:600 12px system-ui;padding:5px 10px;border-radius:999px;background:#fff;border:1px solid #eadbe2;color:#8c4667;white-space:nowrap}
+#side.b{background:#2b2530;border-color:#2b2530;color:#fff}
+#side.w{background:#fff;border-color:#b9aaa4;color:#423342}
 #board{margin:auto;width:min(92vw,calc(100vh - 160px));aspect-ratio:1;display:grid;grid-template-columns:repeat(15,1fr);position:relative;background:#f7dfbf;border-radius:15px;box-shadow:inset 0 0 0 1px #e4c198,0 5px 14px #96604c12}
 .lan #board{width:min(92vw,calc(100vh - 210px))}
+#sheet{display:contents}
+#cols,#rows{display:none}
 #board:before{content:'';position:absolute;inset:3.333%;background:linear-gradient(#ac8058 1px,transparent 1px),linear-gradient(90deg,#ac8058 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 14);border-right:1px solid #ac8058;border-bottom:1px solid #ac8058;pointer-events:none}
 #board button{position:relative;padding:0;border:0;background:none;border-radius:50%}
 #board button:after{content:'';position:absolute;inset:6%;border-radius:50%}
@@ -2833,11 +2905,37 @@ footer span{margin-right:auto;color:#876c7a}
 .milk #board{background:#fbe3c2;box-shadow:inset 0 0 0 1px #e8c79c,0 5px 14px #96604c12}
 .milk #board .last:before{background:#e8894c}
 .milk #board .win:after{outline-color:#d97a3c}
+body.excel{background:#f6f8fa;color:#1f2933}
+.excel #msg,.excel footer span{color:#44515e}
+.excel #side{background:#fff;border-color:#b5bec8;color:#1f2933}
+.excel #side.b{background:#217346;border-color:#217346;color:#fff}
+.excel button,.excel input{border-color:#b5bec8;border-radius:5px;background:#fff;color:#1f2933}
+.excel button:hover,.excel .on{background:#e6f4ea;border-color:#217346;color:#17603a}
+.excel #sheet{display:grid;grid-template-columns:22px 1fr;grid-template-rows:22px 1fr;width:min(92vw,calc(100vh - 160px));aspect-ratio:1;margin:auto;background:#eef1f4;border:1px solid #b5bec8;border-radius:4px;box-shadow:0 5px 14px #96604c12;overflow:hidden}
+.lan.excel #sheet{width:min(92vw,calc(100vh - 210px))}
+.excel #sheet:before{content:'';grid-column:1;grid-row:1;background:linear-gradient(to bottom right,transparent 46%,#8d99a6 46% 54%,transparent 54%),#eef1f4;border-right:1px solid #b5bec8;border-bottom:1px solid #b5bec8}
+.excel #cols{display:grid;grid-column:2;grid-row:1;grid-template-columns:repeat(15,1fr);background:#eef1f4}
+.excel #rows{display:grid;grid-column:1;grid-row:2;grid-template-rows:repeat(15,1fr);background:#eef1f4}
+.excel #cols span,.excel #rows span{display:flex;align-items:center;justify-content:center;font:10px system-ui;color:#4f5b67;min-height:0;min-width:0;overflow:hidden}
+.excel #cols span{border-right:1px solid #cfd6dd;border-bottom:1px solid #b5bec8}
+.excel #rows span{border-bottom:1px solid #cfd6dd;border-right:1px solid #b5bec8}
+.excel #cols span:last-child,.excel #rows span:last-child{border-right:0;border-bottom:0}
+.excel #board{width:100%;height:100%;margin:0;border-radius:0;box-shadow:none;border:0;background:#fff}
+.excel #board:before{display:none}
+.excel #board button{border-radius:0;background:#fff;border-right:1px solid #cfd6dd;border-bottom:1px solid #cfd6dd}
+.excel #board button:nth-child(15n){border-right:0}
+.excel #board button:nth-child(n+211){border-bottom:0}
+.excel #board button:after{inset:9%}
+.excel #board .star:before,.excel #board .last:before{display:none}
+.excel #board .last{box-shadow:inset 0 0 0 2px #217346}
+.excel #board .win:after{outline:2px solid #217346}
+.excel #board button:not(.b):not(.w):hover{background:#e6f4ea}
+.excel #board button:not(.b):not(.w):hover:after{background:transparent}
 </style>
-<header><b>五子棋</b><button id="solo" class="on">单机</button><button id="net">联网</button></header>
+<header><b>五子棋</b><span id="side"></span><button id="solo" class="on">单机</button><button id="net">联网</button></header>
 <form hidden><input placeholder="房间码 · 建议 10–12 位随机字母数字" maxlength="12" autocomplete="off" aria-label="房间码"><button id="invite" type="button">复制邀请信息</button><button id="join">配对</button></form>
-<div id="msg"></div><div id="board"></div>
-<footer><span id="count"></span><button id="undo">悔棋</button><button id="again">重新开始</button></footer>
+<div id="msg"></div><div id="sheet"><div id="cols"></div><div id="rows"></div><div id="board"></div></div>
+<footer><span id="count"></span><button id="undo">悔棋</button><button id="again">重新开始</button><button id="look" type="button">Excel 棋盘</button></footer>
 <script>
 const $=id=>document.getElementById(id),send=v=>webkit.messageHandlers.five.postMessage(String(v))
 const form=document.querySelector('form'),code=document.querySelector('input')
@@ -2846,6 +2944,15 @@ const cells=Array.from({length:225},(_,i)=>{
  c.onclick=()=>play(i);c.setAttribute('aria-label',(i%15+1)+' 列 '+(Math.floor(i/15)+1)+' 行')
  $('board').appendChild(c);return c
 })
+'ABCDEFGHIJKLMNO'.split('').forEach(l=>{const s=document.createElement('span');s.textContent=l;$('cols').appendChild(s)})
+for(let i=1;i<=15;i++){const s=document.createElement('span');s.textContent=i;$('rows').appendChild(s)}
+let excel=\#(defaults.bool(forKey:"fiveExcel"))
+function look(){
+ document.body.classList.toggle('excel',excel)
+ $('look').textContent=excel?'木色棋盘':'Excel 棋盘'
+ $('look').classList.toggle('on',excel)
+}
+$('look').onclick=()=>{excel=!excel;send('excel:'+(excel?'1':'0'));look()}
 let board,moves,win,me=1,lan=false,connected=false,waiting=false,ai,mine=false,theirs=false
 const dirs=[[1,0],[0,1],[1,1],[1,-1]]
 function ray(i,dx,dy,p){
@@ -2890,11 +2997,14 @@ function put(i,p){
 }
 function draw(){
  cells.forEach((c,i)=>c.className=(board[i]===1?'b':board[i]===2?'w':[48,56,112,168,176].includes(i)?'star':'')+(moves.at(-1)===i?' last':'')+(win.includes(i)?' win':''))
- $('count').textContent=(me===1?'● 黑棋':'○ 白棋')+' · '+moves.length+' 手'
+ const stone=me===1?'● 黑子':'○ 白子',myTurn=turn()===me
+ $('count').textContent=stone+' · '+moves.length+' 手'
+ $('side').textContent=lan&&!connected?'配对后定黑白':(myTurn?'即将落子 ':'你执 ')+stone
+ $('side').className=me===1?'b':'w'
  $('undo').hidden=lan;$('undo').disabled=!moves.length||over()
  $('again').disabled=lan&&(!connected||mine)
  $('again').textContent=lan?(mine?'等待同意':theirs?'同意重开':'申请重开'):'重新开始'
- $('msg').textContent=lan&&!connected?'EMQX 公共中转 · 双方输入同一随机长码':win.length?(turn()!==me?'你赢啦！':'对方获胜'):over()?'平局':turn()===me?'轮到你了':lan?'等待对方落子':'猫咪思考中…'
+ $('msg').textContent=lan&&!connected?'EMQX 公共中转 · 双方输入同一随机长码':win.length?(turn()!==me?'你赢啦！':'对方获胜'):over()?'平局':myTurn?(lan?'轮到你了 · 即将落子 ':'轮到你 · 即将落子 ')+stone:lan?'等待对方落子 · 你执 '+stone:'猫咪思考中… · 你执 '+stone
 }
 function play(i){
  if(lan&&!connected||!put(i,me))return
@@ -2959,6 +3069,7 @@ $('undo').onclick=()=>{
  do{board[moves.pop()]=0}while(turn()!==1)
  win=[];draw()
 }
+look()
 reset()
 </script>
 """#

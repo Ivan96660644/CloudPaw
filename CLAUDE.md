@@ -5,7 +5,7 @@
 ## 项目概况
 
 - 目录：`/Users/ivan/CloudPaw.jhXwwE`，公开仓库 `https://github.com/Ivan96660644/CloudPaw.git`，分支 `main`，无强推。
-- 当前基线：`v1.3.1`（提交 `6c2b65b`），标签 `v1.1.0`、`v1.2.0`、`v1.3.0`、`v1.3.1`。
+- 当前基线：`v1.3.2`（标签 `v1.3.2`），历史标签 `v1.1.0`、`v1.2.0`、`v1.3.0`、`v1.3.1`。
 - 客户端：单文件 `main.swift`（约 3400 行，macOS 13+，Intel 与 Apple Silicon），直接 `swiftc -module-name CloudPaw` 编译，无 Xcode 工程或 Swift Package。Swift 用 Cocoa、Carbon.HIToolbox、WebKit、CryptoKit 管理窗口、菜单、行为概率、工时、金币、计时与 MQTT；内联 HTML/CSS/SVG/JS 负责形象、表情、动画和命中测试，Swift 通过 `evaluateJavaScript` 与 `WKScriptMessageHandler` 双向通信。禁止把用户输入直接拼进 JS/HTML。
 - 云端：`worker/` 为 Cloudflare Workers + D1 工单板（`cloudpaw-board`，绑定 DB，表 `ticket`、`vote`），线上地址 `https://cloudpaw-board.cloudpaw-ivan96660644.workers.dev`，POST `/board`，操作 `list`/`add`/`vote`，15 天滚动下榜。
 - 本地后台：`ticket-server/` 为 Python 3.11+ Flask/Waitress（127.0.0.1:8765），数据与 Excel 在 `ticket-server/data/`，不提供下载路由。
@@ -33,7 +33,7 @@
 - 需要实机检查的重点：菜单、动画、切窗探头、拖动悬垂、透明穿透、计时、快捷键、五种形象（果冻/线条/薪资/奶茶/大耳狗）、单击资料卡、右键菜单、隐藏心情页、连点阶段、睡眠唤醒、淡爪握持、小游戏。
 - 后端：`cd worker && npm test`（Miniflare 隔离 D1，覆盖新增、重复、投票、下榜、无归档路由）。当前已通过。部署前也先 `npm test`。
 - Python 后台：建 `.venv` 后运行 `python test_board.py`。
-- 不清理用户偏好重测：保留 `yyyy-MM-dd`、`minutes`、`water`、`eyes`、`paused`、`follow`、`petName`、`toilet.日期`、`refill.日期`、`pawCoins`（含 `balance`、`bond`）、`fixedMood`、`personality`、`cloudID`、`accessory`、`inkCat`、`salaryCat`、`ticketHost`、`counterHashes`、`counterLocal`、`fiveStandings`、`friendAliases`、`offWarn.日期`、`offClose.日期`、`milkMouse`、`cloudPup`、`hideFromFriends`、`lastReleaseCheck` 等键及类型。
+- 不清理用户偏好重测：保留 `yyyy-MM-dd`、`minutes`、`water`、`eyes`、`paused`、`follow`、`petName`、`toilet.日期`、`refill.日期`、`pawCoins`（含 `balance`、`bond`）、`fixedMood`、`personality`、`cloudID`、`accessory`、`inkCat`、`salaryCat`、`ticketHost`、`counterHashes`、`counterLocal`、`fiveStandings`、`friendAliases`、`offWarn.日期`、`offClose.日期`、`milkMouse`、`cloudPup`、`fiveExcel`、`whackBoard`、`hideFromFriends`、`lastReleaseCheck` 等键及类型。
 
 ## 源码地图（main.swift，按符号搜索）
 
