@@ -14,17 +14,17 @@ const dir=mkdtempSync(join(tmpdir(),'CloudPaw-traits-'))
 const script=join(dir,'pools.swift')
 writeFileSync(script,`
 import Foundation
-var salary=false,milk=false,pup=false,frog=false,running=false,personality=0
+var salary=false,milk=false,pup=false,sheep=false,frog=false,running=false,personality=0
 ${between('let signatureFaces=', 'var askingUntil=')}
-for skin in 0..<6 {
-    salary=skin==2; milk=skin==3; pup=skin==4; frog=skin==5
+for skin in 0..<7 {
+    salary=skin==2; milk=skin==3; pup=skin==4; frog=skin==5; sheep=skin==6
     precondition(emoteIDs.count==emotes.count && Set(emoteIDs).count==emotes.count)
     var natural=Set<Int>()
     var pool=Set<Int>()
     for p in 0..<5 {
         for hour in 0..<24 {
             for work in [false,true] {
-                let ids=idleChoices(p,pay:salary,mouse:milk,dog:pup,amphibian:frog,hour:hour,working:work)
+                let ids=idleChoices(p,pay:salary,mouse:milk,dog:pup,amphibian:frog,lamb:sheep,hour:hour,working:work)
                 precondition(Set(ids).count>1 && Set(ids).isSubset(of:Set(emoteIDs)))
                 precondition(!ids.contains(74) || (6..<11).contains(hour))
                 precondition(!ids.contains(75) || hour>=21 || hour<6)
@@ -56,8 +56,8 @@ for(const [index,[ids,idle]] of results.entries()){
   }
   assert.deepEqual(covered,new Set(ids))
   ids.forEach(id=>total.add(id))
-  console.log(['jelly','ink','salary','milk','pup','frog'][index],covered.size)
+  console.log(['jelly','ink','salary','milk','pup','frog','sheep'][index],covered.size)
 }
-const expected=Array.from({length:161},(_,i)=>i)
+const expected=Array.from({length:169},(_,i)=>i)
 assert.equal(results[0][0].length,41)
 assert.deepEqual(total,new Set(expected))

@@ -6,6 +6,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 app="$tmp/CloudPaw.app"
 mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/Resources/Album"
+cp Album/index.html Album/catalog.json Album/*.png "$app/Contents/Resources/Album/"
 for cpu in arm64 x86_64; do
   swiftc -module-cache-path "$TMPDIR/CloudPawModules" -target "$cpu-apple-macos13.0" -module-name CloudPaw -O main.swift -o "$tmp/$cpu"
 done

@@ -13,3 +13,8 @@ worker/.wrangler/
 worker/.dev.vars*
 worker/.env*
 worker/wrangler.production.json
+
+/.mail-reminder
+
+/scripts/daily-mail.py
+/scripts/install-mail.py
