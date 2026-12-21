@@ -100,5 +100,19 @@
     "themes": [
       "frog"
     ]
+  },
+  {
+    "id": "jade-snow",
+    "title": "雪落青灯",
+    "note": "桥上的雪还没人踩过。我走到一半，又折回来，把第一排脚印留给你。",
+    "themes": [
+      "jelly",
+      "ink",
+      "salary",
+      "milk",
+      "pup",
+      "frog",
+      "sheep"
+    ]
   }
 ]
