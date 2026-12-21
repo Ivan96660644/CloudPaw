@@ -19,37 +19,52 @@ p{line-height:1.6;margin:0;color:#507098}
 dialog p{text-align:center;color:#f1f7ff;padding:5px}
 #full{height:calc(100vh - 132px);display:block}
 nav button:disabled{opacity:.4;cursor:default}
+dialog.postcard{background:#eee8db;color:#403629;overflow:auto}
+.postcard article{max-width:610px;margin:12px auto;padding:16px;background:#fffcf2;border:1px solid #e0d5bd;border-radius:6px;box-shadow:0 5px 18px #68553422}
+.postcard #full{width:100%;height:auto;max-height:48vh;object-fit:contain}.postcard #letter{margin:12px 3px;color:inherit;text-align:left;line-height:1.8}
+#posthead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px;color:#665948;font-size:13px}#seal{border:2px dotted currentColor;padding:3px 9px;transform:rotate(2deg);border-radius:5px;font-weight:650}
+.postcard[data-grade=red] #seal{color:#a23649}.postcard[data-grade=yellow] #seal{color:#855b06}.postcard[data-grade=green] #seal{color:#356346}.postcard[data-grade=fish] #seal{color:#83552c}
+#postfoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:9px;border-top:1px dashed #c8baa2;font-size:13px}.postcard nav{max-width:610px;margin:auto}.postcard nav button{color:#4f483a;background:white}
+[hidden]{display:none!important}body.ink .postcard{background:#eee;color:#333}body.ink .postcard article{background:white}body.ink .postcard #seal{color:#333}
+#daily{margin:12px 3px;font-size:13px}#daily h2{font:inherit;font-weight:650;margin:0 0 6px}#daily dl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0}#daily dl div{text-align:center;border:1px dashed #cebea6;border-radius:5px;padding:4px 0}#daily dt span{display:block;font-size:11px}#daily dd{margin:3px 0 0;font-weight:600;font-variant-numeric:tabular-nums}#daily p{color:inherit;text-align:left;font-size:12px}body.ink #daily dl div{border-color:#bbb}@media(max-width:530px){#daily dl{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 <header><h1>来自远方的邮件</h1><small id="to"></small></header>
 <p id="note"></p><main></main>
-<dialog><img id="full"><p id="letter"></p><nav><button id="back">返回信箱</button><strong aria-live="polite"></strong><button id="prev" aria-label="上一封">←</button><button id="next" aria-label="下一封">→</button></nav></dialog>
+<dialog><article><div hidden id="posthead"><b>来自远方 · 山水小笺</b><span id="seal"></span></div><img id="full"><p id="letter"></p>
+<section id="daily" hidden><h2>每日工时（时:分）</h2><dl></dl><p hidden>这张旧明信片只有周合计，无法核实每日工时。</p></section>
+<div hidden id="postfoot"><span id="period"></span><b id="hours"></b></div></article><nav><button id="back">返回信箱</button><strong aria-live="polite"></strong><button id="prev" aria-label="上一封">←</button><button id="next" aria-label="下一封">→</button></nav></dialog>
 <script>
 let works=[]
 const find=q=>document.querySelector(q), modal=find('dialog'), image=find('#full')
-let dates=[],read=new Set(),index=0
-function receive(delivered,pet,opened,letters,theme){
+let dates=[],read=new Set(),index=0,hoursByCard={}
+function receive(delivered,pet,opened,letters,theme,dailyHours={}){
+ const current=modal.open?works[index]?.[4]:null
  works=letters
- const palette={jelly:['#ffe5ee','#864560'],ink:['#eeeeee','#252525'],salary:['#ffefce','#654025'],milk:['#ffe3cb','#764939'],pup:['#eaf4ff','#27456c'],frog:['#fff4b9','#486032']}
+ hoursByCard=dailyHours
+ const palette={jelly:['#ffe5ee','#864560'],ink:['#eeeeee','#252525'],salary:['#ffefce','#654025'],milk:['#ffe3cb','#764939'],pup:['#eaf4ff','#27456c'],frog:['#fff4b9','#486032'],sheep:['#e0eee6','#51634e']}
+ document.body.classList.toggle('ink',theme==='ink')
  const [paper,pen]=palette[theme]||palette.pup
  document.body.style.setProperty('--paper',paper)
  document.body.style.setProperty('--pen',pen)
  dates=delivered.slice(0,works.length)
  read=new Set(opened)
  find('#to').textContent='收件人　'+pet
- find('#note').textContent='每天一封，明天再来看看吧。'
+ find('#note').textContent='日常来信收风景，每周一收一张画着自家宠物的山水小笺。'
  const list=find('main')
  list.replaceChildren()
  dates.forEach((day,i)=>{
    const button=document.createElement('button')
    button.id='mail'+i
-   button.classList.toggle('unread',!read.has(day))
+   button.classList.toggle('unread',!read.has(works[i][4]))
    button.innerHTML='<i>✉</i><b></b><small></small>'
+   if(works[i][3]==='weekly')button.querySelector('i').textContent='✎'
    button.querySelector('b').textContent=works[i][1]
    button.querySelector('small').textContent=day
    button.onclick=()=>show(i)
    list.prepend(button)
  })
  find('#prev').disabled=find('#next').disabled=dates.length<2
+ if(current){const selected=works.findIndex(work=>work[4]===current);if(selected>=0)show(selected)}
 }
 function cachedImage(id,png){
  if(modal.open && works[index][0]===id)image.src='data:image/png;base64,'+png
@@ -57,18 +72,31 @@ function cachedImage(id,png){
 function show(n){
  if(!dates.length)return
  index=(n+dates.length)%dates.length
- const [file,title,text,origin]=works[index]
- const day=dates[index],button=find('#mail'+index)
+ const [file,title,text,origin,key,grade,period,hours]=works[index],weekly=origin==='weekly'
+ const button=find('#mail'+index)
+ modal.classList.toggle('postcard',weekly);modal.dataset.grade=weekly?grade:''
+ find('#posthead').hidden=find('#postfoot').hidden=find('#daily').hidden=!weekly
+ const list=find('#daily dl');list.replaceChildren()
+ if(weekly){
+   const days=hoursByCard[key]||[]
+   find('#daily p').hidden=days.length===7
+   if(days.length===7)days.forEach(([date,duration],offset)=>{
+     const cell=document.createElement('div'),label=document.createElement('dt'),stamp=document.createElement('span'),value=document.createElement('dd')
+     label.textContent='周'+'一二三四五六日'[offset];stamp.textContent=date.slice(5);label.append(stamp);value.textContent=duration
+     cell.append(label,value);list.append(cell)
+   })
+ }
+ if(weekly){find('#seal').textContent=({red:'红色邮戳',yellow:'黄色邮戳',green:'绿色邮戳',fish:'小鱼干邮戳'})[grade];find('#period').textContent=period;find('#hours').textContent='上周合计 · '+hours}
  image.onload=()=>{
    if(!modal.open)return
    button.classList.remove('unread')
-   window.webkit?.messageHandlers.opened.postMessage(day)
+   read.add(key);window.webkit?.messageHandlers.opened.postMessage(key)
  }
  image.onerror=()=>{find('#letter').textContent='插画加载失败，请返回信箱重试。'}
  if(origin==='cache'){
    image.removeAttribute('src')
    window.webkit.messageHandlers.picture.postMessage(file)
- }else image.src=file+'.png'
+ }else image.src=weekly?'Weekly/'+file+'.jpg':file+'.png'
  image.alt=title
  find('#letter').textContent=text
  find('strong').textContent=title+'　'+(index+1)+' / '+dates.length

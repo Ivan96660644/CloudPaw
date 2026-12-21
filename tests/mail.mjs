@@ -8,6 +8,8 @@ const log=source.slice(source.indexOf('struct LetterArt:'),source.indexOf('enum 
 const entries=JSON.parse(readFileSync('Album/catalog.json','utf8'))
 assert.equal(new Set(entries.map(a=>a.id)).size,entries.length)
 for(const a of entries)assert(existsSync('Album/'+a.id+'.png'))
+for(const skin of ['jelly','ink','salary','milk','pup','frog','sheep'])assert(existsSync('Album/Weekly/'+skin+'.jpg'))
+assert(!source.includes('WeeklyWindow')&&!source.includes('add("工作周报"'))
 const test=join(mkdtempSync(join(tmpdir(),'cloudpaw-mail-')),'test.swift')
 writeFileSync(test,`import Foundation
 ${log}
@@ -31,5 +33,17 @@ for theme in ["ink","salary","milk","frog","jelly","pup"] {
  }
 }
 print("Mail history, palettes and three rounds passed")
+let oldHistory=Data(#"{"dates":["2026-12-20"],"ids":["star"]}"#.utf8)
+var inbox=try JSONDecoder().decode(MailLog.self,from:oldHistory)
+let card=WeeklyPostcard(week:"2026-12-14",end:"2026-12-20",delivered:"2026-12-21",skin:"sheep",grade:"green",total:2000)
+precondition(inbox.deliver(card) && !inbox.deliver(on:"2026-12-21",theme:"ink",from:arts))
+let change=WeeklyPostcard(week:card.week,end:card.end,delivered:"2026-12-22",skin:"frog",grade:"green",total:2000)
+inbox=try JSONDecoder().decode(MailLog.self,from:JSONEncoder().encode(inbox))
+precondition(!inbox.deliver(change) && inbox.postcards?.first?.skin=="sheep" && inbox.postcards?.count==1)
+precondition(inbox.keys==["2026-12-20","week:2026-12-14"] && inbox.ids==["star"])
+precondition(inbox.deliver(on:"2026-12-22",theme:"frog",from:arts))
+var upgraded=MailLog(["2026-12-21"])
+precondition(upgraded.deliver(card) && Set(upgraded.keys).count==2 && upgraded.ids==["cloud"])
+print("Weekly postcards: migration, daily-mail coexistence, stable identity, skin and restart passed")
 `)
 execFileSync('swift',['-module-cache-path',join(tmpdir(),'CloudPawModules'),test],{stdio:'inherit'})

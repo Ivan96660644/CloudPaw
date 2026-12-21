@@ -10,6 +10,9 @@ function between(a,b){
   assert(start>=0 && end>start)
   return source.slice(start,end)
 }
+assert.doesNotMatch(between('func behave(){','var checkedWeb=false'),/["']flat["']|loafUntil\s*=/)
+assert.equal((source.match(/act\(["']flat["']/g)||[]).length,1)
+assert.match(source,/case 5:\s*guard !milk && !napping[\s\S]*?js\("act\('flat',8000\)"\)/)
 const dir=mkdtempSync(join(tmpdir(),'CloudPaw-traits-'))
 const script=join(dir,'pools.swift')
 writeFileSync(script,`

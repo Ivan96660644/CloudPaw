@@ -8,6 +8,8 @@ app="$tmp/CloudPaw.app"
 mkdir -p "$app/Contents/MacOS"
 mkdir -p "$app/Contents/Resources/Album"
 cp Album/index.html Album/catalog.json Album/*.png "$app/Contents/Resources/Album/"
+mkdir -p "$app/Contents/Resources/Album/Weekly"
+cp Album/Weekly/*.jpg "$app/Contents/Resources/Album/Weekly/"
 for cpu in arm64 x86_64; do
   swiftc -module-cache-path "$TMPDIR/CloudPawModules" -target "$cpu-apple-macos13.0" -module-name CloudPaw -O main.swift -o "$tmp/$cpu"
 done

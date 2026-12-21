@@ -5,10 +5,31 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.4.0"
-let releasesPage = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest")!
-let updateZip = URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest/download/CloudPaw-macOS.zip")!
-var checkingRelease=false, installingRelease=false
+let releaseVersion = "1.5.0"
+var checkingRelease=false, installingRelease=false, manualReleaseRequested=false
+struct PublishedRelease {
+    let tag:String
+    let zip:URL
+    let digest:String?
+    var version:String {String(tag.dropFirst())}
+    func newer(than local:String)->Bool {version.compare(local,options:.numeric) == .orderedDescending}
+    init?(_ data:Data) {
+        guard let obj=try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+              let tag=obj["tag_name"] as? String,
+              tag.range(of:#"^v[0-9]+\.[0-9]+\.[0-9]+$"#,options:.regularExpression) != nil,
+              let zip=URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/download/"+tag+"/CloudPaw-macOS.zip"),
+              let assets=obj["assets"] as? [[String:Any]],
+              let asset=assets.first(where:{$0["browser_download_url"] as? String == zip.absoluteString && $0["state"] as? String == "uploaded"}) else{return nil}
+        self.digest=asset["digest"] as? String
+        self.tag=tag
+        self.zip=zip
+    }
+}
+var canInstallRelease:Bool {
+    let bundle=Bundle.main.bundleURL
+    return Bundle.main.bundleIdentifier=="local.cloudpaw.pet" && bundle.pathExtension=="app" &&
+        !bundle.path.contains("/AppTranslocation/") && FileManager.default.isWritableFile(atPath:bundle.deletingLastPathComponent().path)
+}
 func runTool(_ path:String,_ args:[String]) throws {
     let p=Process()
     p.executableURL=URL(fileURLWithPath:path)
@@ -23,19 +44,25 @@ func runTool(_ path:String,_ args:[String]) throws {
 func updateMenuTitle(_ title:String) {
     if let mi=petMenu.items.first(where:{$0.tag==208}){mi.title=title}
 }
-func installRelease() {
+func installRelease(_ release:PublishedRelease) {
     guard !installingRelease else{return}
     let bundleURL=Bundle.main.bundleURL
     let bundlePath=bundleURL.path
-    guard Bundle.main.bundleIdentifier=="local.cloudpaw.pet",bundlePath.hasSuffix(".app"),
-          !bundlePath.contains("/AppTranslocation/"),
-          FileManager.default.isWritableFile(atPath:bundleURL.deletingLastPathComponent().path) else {
-        NSWorkspace.shared.open(releasesPage);return
+    let replace=canInstallRelease && release.newer(than:releaseVersion)
+    var saveTo:URL?
+    if !replace {
+        let panel=NSSavePanel()
+        panel.title="保存 CloudPaw 安装包"
+        panel.nameFieldStringValue="CloudPaw-"+release.tag+"-macOS.zip"
+        panel.directoryURL=FileManager.default.urls(for:.downloadsDirectory,in:.userDomainMask).first
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        saveTo=url
     }
+    let destination=saveTo
     installingRelease=true
     named("say('正在下载新版本…')")
     updateMenuTitle("正在更新…")
-    var request=URLRequest(url:updateZip,timeoutInterval:60)
+    var request=URLRequest(url:release.zip,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:180)
     request.setValue("CloudPaw/"+releaseVersion,forHTTPHeaderField:"User-Agent")
     URLSession.shared.downloadTask(with:request){ tmp,response,error in
         var result:Result<URL,Error> = .failure(NSError(domain:"CloudPawUpdate",code:1,userInfo:[NSLocalizedDescriptionKey:"无法下载新版本"]))
@@ -43,6 +70,11 @@ func installRelease() {
             let fm=FileManager.default
             let dir=fm.temporaryDirectory.appendingPathComponent("cloudpaw-update-"+UUID().uuidString)
             do {
+                if let expected=release.digest {
+                    let bytes=try Data(contentsOf:tmp,options:.mappedIfSafe)
+                    let actual=SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
+                    guard expected=="sha256:"+actual else {throw NSError(domain:"CloudPawUpdate",code:3)}
+                }
                 try fm.createDirectory(at:dir,withIntermediateDirectories:true)
                 let zip=dir.appendingPathComponent("CloudPaw-macOS.zip")
                 let unpacked=dir.appendingPathComponent("unpacked")
@@ -53,12 +85,17 @@ func installRelease() {
                 guard let info=NSDictionary(contentsOf:newApp.appendingPathComponent("Contents/Info.plist")) as? [String:Any],
                       info["CFBundleIdentifier"] as? String=="local.cloudpaw.pet",
                       let version=info["CFBundleShortVersionString"] as? String,
-                      version.compare(releaseVersion,options:.numeric) == .orderedDescending else {
+                      version==release.version,(!replace || release.newer(than:releaseVersion)) else {
                     throw NSError(domain:"CloudPawUpdate",code:2,userInfo:[NSLocalizedDescriptionKey:"更新包版本校验未通过"])
                 }
                 try runTool("/usr/bin/codesign",["--verify","--strict",newApp.path])
+                if let destination {
+                    try Data(contentsOf:zip,options:.mappedIfSafe).write(to:destination,options:.atomic)
+                    try? fm.removeItem(at:dir)
+                }
                 result = .success(newApp)
             } catch {
+                try? fm.removeItem(at:dir)
                 result = .failure(error)
             }
         }
@@ -68,28 +105,37 @@ func installRelease() {
                 updateMenuTitle("检查更新…")
                 let alert=NSAlert()
                 alert.messageText="更新失败"
-                alert.informativeText=text+"\n可以前往 GitHub 手动下载新版本。"
-                alert.addButton(withTitle:"前往 GitHub")
+                alert.informativeText=text
+                alert.addButton(withTitle:"重试")
                 alert.addButton(withTitle:"取消")
-                if alert.runModal() == .alertFirstButtonReturn {NSWorkspace.shared.open(releasesPage)}
+                if alert.runModal() == .alertFirstButtonReturn {checkRelease(manual:true)}
             }
-            guard case .success(let newApp)=result else {fail("无法下载或校验新版本。");return}
+            guard case .success(let newApp)=result else {fail("下载、校验或保存失败，请检查网络和可用空间。原版本已保留。");return}
+            if let destination {
+                installingRelease=false
+                updateMenuTitle("检查更新…")
+                NSWorkspace.shared.activateFileViewerSelecting([destination])
+                named("say('下载好了，解压后放进应用程序吧～')")
+                return
+            }
             let dir=newApp.deletingLastPathComponent().deletingLastPathComponent()
             let script=dir.appendingPathComponent("update.sh")
             let sh="""
             #!/bin/sh
             old="$1"; new="$2"; pid="$3"
             while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
-            rm -rf "$old.old"
-            if mv "$old" "$old.old" 2>/dev/null; then
-              if cp -R "$new" "$old" 2>/dev/null; then
-                xattr -dr com.apple.quarantine "$old" 2>/dev/null
-                rm -rf "$old.old"
-                open "$old"
-              else
-                rm -rf "$old"; mv "$old.old" "$old" 2>/dev/null
+            stage=$(mktemp -d "$(dirname "$old")/.CloudPaw-update.XXXXXXXX") || { open "$old"; exit 1; }
+            if ditto "$new" "$stage/new.app" && codesign --verify --strict "$stage/new.app" && mv "$old" "$stage/previous.app"; then
+              if mv "$stage/new.app" "$old" && open "$old"; then
+                rm -rf "$stage/previous.app"
+                rmdir "$stage"
+                exit 0
               fi
+              if [ -d "$old" ]; then mv "$old" "$stage/failed.app"; fi
+              mv "$stage/previous.app" "$old"
             fi
+            open "$old"
+            open -R "$new"
             """
             do {
                 try sh.write(to:script,atomically:true,encoding:.utf8)
@@ -109,35 +155,48 @@ func installRelease() {
 }
 func checkRelease(manual:Bool) {
     let now=Date().timeIntervalSince1970
-    guard !checkingRelease, !installingRelease, manual || now-defaults.double(forKey:"lastReleaseCheck")>=86400 else{return}
+    if installingRelease {if manual {named("say('正在下载并校验，请稍候～')")};return}
+    guard manual || now-defaults.double(forKey:"lastReleaseCheck")>=86400 else{return}
+    if manual {manualReleaseRequested=true}
+    guard !checkingRelease else{return}
     checkingRelease=true
     let url=URL(string:"https://api.github.com/repos/Ivan96660644/CloudPaw/releases/latest")!
-    var request=URLRequest(url:url,timeoutInterval:12)
+    var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
+    request.setValue("no-cache",forHTTPHeaderField:"Cache-Control")
     request.setValue("CloudPaw/"+releaseVersion,forHTTPHeaderField:"User-Agent")
     URLSession.shared.dataTask(with:request){ data,response,_ in
         DispatchQueue.main.async {
             checkingRelease=false
-            var message="暂时无法检查更新"
-            var download=true
-            if (response as? HTTPURLResponse)?.statusCode==200,let data,
-               let obj=try? JSONSerialization.jsonObject(with:data) as? [String:Any],
-               let tag=obj["tag_name"] as? String,
-               tag.range(of:#"^v[0-9]+\.[0-9]+\.[0-9]+$"#,options:.regularExpression) != nil {
-                defaults.set(now,forKey:"lastReleaseCheck")
-                download=releaseVersion.compare(String(tag.dropFirst()),options:.numeric) == .orderedAscending
-                message=download ? "CloudPaw "+tag+" 可以下载了" : "已是最新版本"
-            } else if !manual {return}
-            if !manual && !download {return}
+            let requested=manualReleaseRequested
+            manualReleaseRequested=false
             let alert=NSAlert()
-            alert.messageText=message
-            alert.informativeText="当前版本 v"+releaseVersion
-            if download {alert.addButton(withTitle:"立即更新")}
-            alert.addButton(withTitle:download ? "前往 GitHub":"好")
-            if download {alert.addButton(withTitle:"稍后")}
-            let response=alert.runModal()
-            if download {
-                if response == .alertFirstButtonReturn {installRelease()}
-                else if response == .alertSecondButtonReturn {NSWorkspace.shared.open(releasesPage)}
+            let local="正在运行 v"+releaseVersion
+            guard (response as? HTTPURLResponse)?.statusCode==200,let data,let release=PublishedRelease(data) else {
+                guard requested else{return}
+                alert.messageText="暂时无法确认最新版本"
+                alert.informativeText=local+"。请检查网络后重试。"
+                alert.addButton(withTitle:"重新检查")
+                alert.addButton(withTitle:"取消")
+                let choice=alert.runModal()
+                if choice == .alertFirstButtonReturn {checkRelease(manual:true)}
+                return
+            }
+            defaults.set(now,forKey:"lastReleaseCheck")
+            let newer=release.newer(than:releaseVersion)
+            guard requested || newer else{return}
+            alert.messageText=newer ? "发现新版本 "+release.tag : (release.version==releaseVersion ? "已是最新版本":"本机版本高于公开版本")
+            alert.informativeText=local+"\nGitHub 最新版 "+release.tag
+            if !canInstallRelease && (newer || release.version==releaseVersion) {
+                alert.informativeText+="\n当前运行位置无法直接替换。可在这里下载安装包，解压后将 CloudPaw.app 放入「应用程序」。"
+            }
+            if newer || (!canInstallRelease && release.version==releaseVersion) {
+                alert.addButton(withTitle:canInstallRelease ? "立即更新":"下载 "+release.tag)
+                alert.addButton(withTitle:"取消")
+                let choice=alert.runModal()
+                if choice == .alertFirstButtonReturn {installRelease(release)}
+            } else {
+                alert.addButton(withTitle:"好")
+                alert.runModal()
             }
         }
     }.resume()
@@ -578,12 +637,12 @@ html:not(.pup):not(.frog):not(.sheep) .flat:not(.pull):not(.nap):not(.mini) #loa
 </g>
 <g class="pen" fill="none" stroke="#161616" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
 <path class="skin" fill="white" d="M45 117 Q47 111 53 106 Q53 84 59 68 Q63 64 88 84 Q107 80 135 83 Q152 70 161 67 Q167 68 170 105 C181 116 191 141 181 162 Q175 175 158 182 Q140 192 108 191 C73 192 44 181 39 157 Q34 137 45 117Z"/>
-<path stroke-width="3.4" d="M62 93l3-12 9 7M151 88l8-6 2 11M46 137l-22-4M45 148l-19 6M177 137q12-4 22-3M179 148l19 5"/>
+<path stroke-width="3.4" d="M62 93l3-12 9 7M151 88l8-6 2 11"/><path id="inkWhiskers" stroke-width="3.4" d="M46 137l-22-4M45 148l-19 6M177 137q12-4 22-3M179 148l19 5"/>
 <path stroke-width="3.6" d="M61 153l-2 6M69 154l-1 6M155 154l1 6M163 153l2 6"/>
 </g><path class="skin jelly" fill="white" stroke="#171518" stroke-width="4" stroke-linejoin="round" d="M51 111 Q50 91 56 73 Q58 67 65 70 L88 85 Q112 81 136 85 L159 70 Q166 67 168 73 Q174 91 173 111 C182 122 188 136 185 152 C181 181 153 195 112 195 C71 195 43 181 39 152 C36 136 42 122 51 111Z"/></g>
 <g class="jelly" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path stroke="#e595a6" stroke-width="3.7" d="M61 98l3-15 10 7M150 90l10-7 3 15"/>
-<path stroke="#332830" stroke-width="3.6" d="M48 140l-19-4M48 150l-18 5M176 140l19-4M176 150l18 5"/>
+<path id="jellyWhiskers" stroke="#332830" stroke-width="3.6" d="M48 140l-19-4M48 150l-18 5M176 140l19-4M176 150l18 5"/>
 </g><g class="jelly" fill="#ffb4c4"><ellipse cx="64" cy="153" rx="13" ry="7"/><ellipse cx="160" cy="153" rx="13" ry="7"/></g>
 <g class="milkArt" stroke="#915c57" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="#fffdf9">
  <path class="skin" d="M79 151Q55 187 78 187Q78 209 89 207L94 202H130L135 207Q146 209 146 187Q169 187 145 151Z"/>
@@ -592,7 +651,7 @@ html:not(.pup):not(.frog):not(.sheep) .flat:not(.pull):not(.nap):not(.mini) #loa
  <path class="skin" fill="#f8cfa4" stroke="none" d="M70 105Q111 64 154 105C138 111 133 128 112 128S86 111 70 105"/>
  <path fill="none" d="M71 105Q110 64 153 105M73 105C26 97 18 157 60 166Q78 170 94 159M130 159Q146 170 164 166C206 157 198 97 151 105"/>
  <g stroke="none" fill="#ffe3e1"><ellipse cx="61" cy="131" rx="12" ry="7"/><ellipse cx="163" cy="131" rx="12" ry="7"/></g>
- <ellipse fill="#915c57" stroke="none" cx="112" cy="126" rx="5" ry="3.5"/>
+ <ellipse id="mouseNose" fill="#915c57" stroke="none" cx="112" cy="126" rx="5" ry="3.5"/>
 </g>
 <g class="pupArt" fill="white" stroke="#80a4d5" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
  <path class="pupCloud skin" fill="#edf7ff" d="M50 210C12 215 15 179 44 181Q52 155 83 173Q111 158 143 171Q171 157 183 181C215 180 213 216 177 209Q158 226 120 213Q88 226 74 211Q61 217 50 210Z"/>
@@ -659,7 +718,7 @@ html:not(.pup):not(.frog):not(.sheep) .flat:not(.pull):not(.nap):not(.mini) #loa
   </g>
  </g>
  <path class="skin" fill="url(#custard)" stroke="#c48a32" stroke-width="1.8" d="M76 86C76 41 140 37 149 85C155 111 187 141 166 172C145 202 69 197 56 160C45 132 78 113 76 86Z"/>
- <ellipse class="skin" cx="108" cy="148" rx="43" ry="32" fill="url(#frogCream)"/>
+ <ellipse id="frogBelly" class="skin" cx="108" cy="148" rx="43" ry="32" fill="url(#frogCream)"/>
  <g class="frogHang" fill="none">
   <path stroke="#f5b839" stroke-width="19" d="M77 114Q46 137 56 168M147 114Q178 137 168 168"/>
   <path stroke="#775522" stroke-width="6" d="M52 167v10M57 167l2 12M62 167l3 9M172 167v10M167 167l-2 12M162 167l-3 9"/>
@@ -808,7 +867,7 @@ function clearPay(){
  }
  classes.remove('prop','hat','lookOn','milkPose','milkHat','pupScene','pupHat')
 }
-function act(m,ms){if(classes.contains('holding'))return;giftReply=null;if(mode==='mood')clearPay();classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
+function act(m,ms){stopIdleFidget();if(classes.contains('holding'))return;giftReply=null;if(mode==='mood')clearPay();classes.remove('holding');classes.remove(mode||'idle');mode=m;classes.add(m);until=Date.now()+ms;if(m==='flat'){meltingAt=Date.now();melt(meltingAt)}}
 // Keep the feet planted. Animate each joint about its own pivot.
 function pupMotion(p,count,grip=false){
  stopPupMotion()
@@ -910,6 +969,59 @@ const traits=[
  {speed:2250,grip:1.12,hit:[27,37,4],irritated:9,hold:38,timeout:'晕了，要抱抱…',gifts:['你的手往哪我就往哪～','一起闻闻吧 ♡','你喂的最好吃！']},
  {speed:2950,grip:1.85,hit:[4,30,12],irritated:39,hold:40,timeout:'我只是想躺下。',gifts:['我才没盯着它。','嗯，品味不错。','这次就破例吃一口。']}
 ]
+const idleFidgets={
+ jelly:[[['#jellyWhiskers','rotate','1.9deg','-.65deg',570,'112px 145px']],
+       [['#eyes > .jelly','translate','2.5px -.6px','1.6px 0px',830]],
+       [['#eyes > .jelly','scale','1 .22','1 .48',940,'112px 134px'],['#jellyWhiskers','translate','0 1.2px','0 .4px',540,'',240]]],
+ ink:[[['#inkWhiskers','translate','0 -1.8px','0 .55px',520]],
+      [['#eyes > .pen','translate','-2.8px 0','-2px .5px',870]],
+      [['#eyes > .pen','translate','2.4px -1.4px','1px -.7px',700],['#pose','rotate','2.2deg','1deg',720,'112px 183px',140]]],
+ salary:[[['#face .payTail','rotate','4deg','-1.5deg',740]],
+         [['#face .payArms','translate','0 -2.3px','0 -.8px',680]],
+         [['#pose','rotate','-1.9deg','-.8deg',820,'84px 196px'],['#face .payTail','rotate','3.8deg','-1deg',620,'',140]]],
+ milk:[[['#mouseNose','translate','0 -2px','0 .7px',490]],
+       [['#ears .milkArt circle','translate','-.8px -1.9px','0 .4px',620]],
+       [['#face .milkHands','scale','.94 1','.98 1',770,'112px 183px'],['#mouseNose','translate','.5px -1.6px','0 .7px',510,'',210]]],
+ pup:[[['#pupHead .rightEar','rotate','3.4deg','-1deg',810]],
+      [['#pupPaw','translate','1.8px -1.6px','.6px -.6px',740]],
+      [['#pupHead .flop:not(.rightEar)','rotate','4deg','1deg',740],['#pupHead .rightEar','rotate','-3deg','-.8deg',690,'',200]]],
+ frog:[[['#eyes > .frogArt','translate','2.5px -1px','1.4px -.6px',920]],
+       [['#frogBelly','scale','1.035 1.045','1.01 1.015',960,'108px 148px']],
+       [['#frogLegs .frogStand path:last-child','rotate','-1.8deg','-.5deg',690,'84px 205px'],['#frogBelly','translate','1.4px .5px','.5px 0',640,'',120]]],
+ sheep:[[['#face .tuft','transform','rotate(-4deg)','rotate(1.5deg)',680]],
+        [['#face .ramEye','scale','1 .82','1 .96',590,'87px 67px']],
+        [['#face .ramSmile','translate','1.4px 1.2px','-.5px .4px',760],['#face .tuft','transform','rotate(-3.5deg)','rotate(1deg)',620,'',210]]]
+}
+const reducedFidgets=matchMedia('(prefers-reduced-motion: reduce)'), fidgetPicks=new Map()
+let fidgetMotions=[],fidgetPeeking=false
+function pickFidget(skin){
+ const options=idleFidgets[skin],previous=fidgetPicks.get(skin)
+ const remaining=previous?.remaining.length?previous.remaining:options.map((_,index)=>index)
+ const candidates=remaining.filter(index=>index!==previous?.last)
+ const choice=candidates[Math.floor(Math.random()*candidates.length)]
+ fidgetPicks.set(skin,{last:choice,remaining:remaining.filter(index=>index!==choice)})
+ return options[choice]
+}
+function stopIdleFidget(){
+ for(const motion of fidgetMotions)motion.cancel()
+ fidgetMotions=[]
+}
+function idleFidget(peeking=false){
+ if(mode||fidgetMotions.length||reducedFidgets.matches||document.hidden||classes.contains('peek')!==peeking||['tucked','nap','pull','mini','holding','payRun'].some(state=>classes.contains(state)))return false
+ const skin=Object.keys(idleFidgets).find(name=>document.documentElement.classList.contains(name))||'jelly'
+ const peekEyes=skin==='sheep'?['.ramEye','transform','translateX(2px)','translateX(.7px)',760]:['#eyes','translate','2px 0','.7px 0',760]
+ const tracks=peeking?[peekEyes]:pickFidget(skin),parts=tracks.map(([selector])=>document.querySelector(selector))
+ if(parts.some(part=>!part))return false
+ fidgetPeeking=peeking
+ fidgetMotions=tracks.map(([,property,peak,settle,duration,pivot,delay=0],index)=>{
+   const neutral=property==='scale'?'1':property==='rotate'?'0deg':property==='translate'?'0px':'none'
+   const frames=[neutral,peak,settle,neutral].map(value=>({[property]:value,...(pivot?{transformOrigin:pivot}:{}),easing:'ease-in-out'}))
+   const motion=parts[index].animate(frames,{duration,delay})
+   motion.onfinish=()=>{fidgetMotions=fidgetMotions.filter(active=>active!==motion)}
+   return motion
+ })
+ return true
+}
 function peekGesture(p){
  if(mode||classes.contains('holding'))return
  const steps=[['translateY(-6px)','translateY(-2px)'],['rotate(-3deg)','rotate(2deg)'],['scaleY(.94)','scaleY(.96)'],['translateX(-6px)','translateX(6px)'],['rotate(4deg)','rotate(4deg)']][p]
@@ -1741,6 +1853,7 @@ function companion(text,spar,dir){
  }
 }
 function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
+ if(fidgetMotions.length&&(drag||nap||peek!==fidgetPeeking||hide||classes.contains('mini')||classes.contains('holding')||reducedFidgets.matches||Math.hypot(vx,vy)>1))stopIdleFidget()
  const lifted=drag&&(isSalary()||isMilk()||isPup()||isFrog())
  const torso=isFrog()?'frogLegs':isPup()?'pupBody':isMilk()?'milkBody':'dangling'
  trail(vx,vy)
@@ -1847,16 +1960,99 @@ func creditToday(){
     }
 }
 creditToday()
-func timeText(_ n:Int)->String{String(format:"%02d:%02d:%02d",n/3600,n/60%60,n%60)}
-func offCountdown()->String {
-    let left=8*3600-seconds
-    return left>=0 ? timeText(left) : "-"+timeText(-left)
+struct ShiftClock {
+    let store:UserDefaults
+    let dates:DateFormatter
+    var calendar:Calendar = .autoupdatingCurrent
+
+    func recordStart(at now:Date,active:Bool){
+        guard active else{return}
+        let dayKey=dates.string(from:now),key="offHour."+dayKey
+        guard store.object(forKey:key)==nil else{return}
+        let worked=max(0,store.integer(forKey:dayKey))
+        let latestStart=max(calendar.startOfDay(for:now),now.addingTimeInterval(-Double(worked)))
+        let parts=calendar.dateComponents([.hour,.minute],from:latestStart)
+        let beforeCutoff=(parts.hour ?? 0)*60+(parts.minute ?? 0)<11*60+30
+        store.set(beforeCutoff ? 18:21,forKey:key)
+    }
+
+    func remainingMinutes(at now:Date)->Int? {
+        let hour=store.integer(forKey:"offHour."+dates.string(from:now))
+        guard hour==18 || hour==21,
+              let end=calendar.date(bySettingHour:hour,minute:0,second:0,of:now),
+              let minute=calendar.dateInterval(of:.minute,for:now)?.start else{return nil}
+        return Int(end.timeIntervalSince(minute))/60
+    }
+    static func text(_ minutes:Int?)->String {
+        guard let minutes else{return "待开始"}
+        return (minutes<0 ? "-":"")+String(format:"%02d:%02d",abs(minutes)/60,abs(minutes)%60)
+    }
+    func countdown(at now:Date)->String {Self.text(remainingMinutes(at:now))}
+    func workMinutes(at now:Date)->Int? {remainingMinutes(at:now).map{8*60-$0}}
+    func saveWork(at now:Date){
+        guard let minutes=workMinutes(at:now) else{return}
+        let key="workMinutes."+dates.string(from:now)
+        if (store.object(forKey:key) as? Int) != minutes {store.set(minutes,forKey:key)}
+    }
 }
-func offShort()->String {
-    let left=8*3600-seconds
-    let v=left>=0 ? left : -left
-    return (left>=0 ? "" : "-")+String(format:"%02d:%02d",v/3600,v/60%60)
+struct WorkReport:Codable {
+    struct Day:Codable {let date:String,minutes:Int?}
+    let end:String,total:Int
+    let days:[Day]?
+    var grade:String {total>40*60 ? "red":total>38*60 ? "yellow":total>=33*60 ? "green":"fish"}
+    init(end:String,total:Int,days:[Day]?=nil){self.end=end;self.total=total;self.days=days}
+    init(from decoder:Decoder)throws {
+        let summary=try decoder.container(keyedBy:CodingKeys.self)
+        days=try summary.decodeIfPresent([Day].self,forKey:.days)
+        if summary.contains(.total){end=try summary.decode(String.self,forKey:.end);total=try summary.decode(Int.self,forKey:.total);return}
+        guard let days,days.count==7,let last=days.last else{throw DecodingError.dataCorrupted(.init(codingPath:decoder.codingPath,debugDescription:"Incomplete weekly archive"))}
+        end=last.date;total=days.compactMap(\.minutes).reduce(0,+)
+    }
 }
+struct WorkJournal {
+    let clock:ShiftClock
+    var history:[String:Data] {clock.store.dictionary(forKey:"workReport.history") as? [String:Data] ?? [:]}
+    func snapshot(start:Date)->WorkReport? {
+        var days=[WorkReport.Day]()
+        for offset in 0..<7 {
+            guard let date=clock.calendar.date(byAdding:.day,value:offset,to:start) else{return nil}
+            let key=clock.dates.string(from:date)
+            let minutes=(clock.store.object(forKey:"workMinutes."+key) as? Int) ?? (clock.store.object(forKey:key) as? Int).map{max(0,$0)/60}
+            days.append(.init(date:key,minutes:minutes))
+        }
+        return WorkReport(end:days[6].date,total:days.compactMap(\.minutes).reduce(0,+),days:days)
+    }
+    func restoreDailySnapshots(){
+        var records=history,changed=false
+        for (week,data) in records {
+            guard let saved=try? JSONDecoder().decode(WorkReport.self,from:data),saved.days==nil,
+                  let start=clock.dates.date(from:week),let rebuilt=snapshot(start:start),
+                  rebuilt.end==saved.end,rebuilt.total==saved.total,
+                  let updated=try? JSONEncoder().encode(rebuilt) else{continue}
+            records[week]=updated;changed=true
+        }
+        if changed {clock.store.set(records,forKey:"workReport.history")}
+    }
+    func generate(at now:Date)->Bool {
+        let calendar=clock.calendar,weekday=calendar.component(.weekday,from:now)
+        let offset=(weekday+5)%7+7
+        guard let start=calendar.date(byAdding:.day,value:-offset,to:calendar.startOfDay(for:now)) else{return false}
+        let key=clock.dates.string(from:start)
+        var records=history
+        guard records[key]==nil else{return false}
+        guard let report=snapshot(start:start),let data=try? JSONEncoder().encode(report) else{return false}
+        records[key]=data;clock.store.set(records,forKey:"workReport.history");return true
+    }
+}
+let shiftClock=ShiftClock(store:defaults,dates:fmt)
+let workJournal=WorkJournal(clock:shiftClock)
+func recordShift(at now:Date=Date()){
+    guard blockers.isEmpty else{return}
+    shiftClock.recordStart(at:now,active:running);shiftClock.saveWork(at:now)
+}
+func todayWork()->String {ShiftClock.text(shiftClock.workMinutes(at:Date()))}
+func offShort()->String {shiftClock.countdown(at:Date())}
+recordShift()
 func petStatusIcon(_ style:String)->NSImage {
     let img=NSImage(size:NSSize(width:18,height:18),flipped:false){ _ in
         func oval(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ fill:NSColor,_ stroke:NSColor?=nil,_ lw:CGFloat=1){
@@ -1946,12 +2142,13 @@ func tick(){
     let now=ProcessInfo.processInfo.systemUptime
     let delta=Int(now-last)
     last += Double(delta)
-    let key=fmt.string(from:Date())
+    let wallTime=Date(),key=fmt.string(from:wallTime)
     if blockers.isEmpty {
         PetMail.check()
         if PetMail.creator && !mini && !napping && !peek && hide==0 {PetMail.remindIfNeeded()}
     }
     if key != day {save();day=key;seconds=defaults.integer(forKey:key)}
+    recordShift(at:wallTime)
     if running && blockers.isEmpty && delta>0 && delta<6 {
         seconds+=delta
         streak+=delta
@@ -1966,10 +2163,10 @@ func tick(){
         }
         if seconds%10<delta {save()}
     }
-    if running && blockers.isEmpty {
-        let parts=Calendar.current.dateComponents([.hour,.minute],from:Date())
+    if running && blockers.isEmpty && !Calendar.current.isDateInWeekend(wallTime) {
+        let parts=Calendar.current.dateComponents([.hour,.minute],from:wallTime)
         let minute=(parts.hour ?? 0)*60+(parts.minute ?? 0)
-        if minute>=17*60+50 && minute<20*60+45 && 8*3600-seconds<5*3600 && !defaults.bool(forKey:"offWarn."+key) {
+        if minute>=17*60+50 && minute<20*60+45 && seconds>3*3600 && !defaults.bool(forKey:"offWarn."+key) {
             defaults.set(true,forKey:"offWarn."+key)
             named("say('要上厕所准备下班了～')")
         }
@@ -1984,7 +2181,7 @@ func tick(){
 }
 func suspend(_ reason:String,_ on:Bool){
     if on {tick();blockers.insert(reason);streak=0;save()}
-    else {blockers.remove(reason)}
+    else {blockers.remove(reason);recordShift()}
     last=ProcessInfo.processInfo.systemUptime
     display()
 }
@@ -2134,15 +2331,34 @@ struct LetterArt:Codable {
     let note:String
     let themes:[String]
 }
+struct WeeklyPostcard:Codable {
+    let week:String,end:String,delivered:String,skin:String,grade:String,total:Int
+    var key:String {"week:"+week}
+    var message:String {
+        switch grade {
+        case "red":return "不要太卷了。把忙碌留在上周吧，今晚留一点时间给自己。"
+        case "yellow":return "生命是自己的，放轻松。手头的事可以等等，先陪我吹一会儿风。"
+        case "green":return "健康生活每一天。这一周走得刚刚好，愿下周也有散步和好眠。"
+        default:return "摸鱼大师，继续保持。寄你一枚小鱼干，把悠闲的好手气也收好。"
+        }
+    }
+}
 struct MailLog:Codable {
     private(set) var dates:[String]
     private(set) var ids:[String]
+    private(set) var postcards:[WeeklyPostcard]?
+    var keys:[String] {dates+(postcards ?? []).map(\.key)}
+    mutating func deliver(_ card:WeeklyPostcard)->Bool {
+        guard !keys.contains(card.key) else{return false}
+        if postcards==nil {postcards=[]}
+        postcards?.append(card);return true
+    }
     init(_ legacy:[String]){
         ids=Array(["cloud","sea","bike","rain","guitar","star"].prefix(legacy.count))
         dates=Array(legacy.prefix(ids.count))
     }
     mutating func deliver(on day:String,theme:String,from catalog:[LetterArt])->Bool {
-        guard day > (dates.last ?? ""), !catalog.isEmpty else{return false}
+        guard day > (dates.last ?? ""), !(postcards ?? []).contains(where:{$0.delivered==day}), !catalog.isEmpty else{return false}
         let used=Set(ids)
         var choices=catalog.filter{!used.contains($0.id)}
         if choices.isEmpty {
@@ -2168,7 +2384,7 @@ struct MailLog:Codable {
 
 enum PetMail {
     static let title="来自远方的邮件"
-    static var theme:String {salary ? "salary":milk ? "milk":pup ? "pup":frog ? "frog":ink ? "ink":"jelly"}
+    static var theme:String {sheep ? "sheep":salary ? "salary":milk ? "milk":pup ? "pup":frog ? "frog":ink ? "ink":"jelly"}
     static let folder:URL = {
         let b=Bundle.main
         let root=b.bundleURL.pathExtension=="app" ? b.resourceURL : b.executableURL?.deletingLastPathComponent()
@@ -2219,7 +2435,7 @@ enum PetMail {
     }()
     static var log=defaults.data(forKey:"post.history").flatMap{try? JSONDecoder().decode(MailLog.self,from:$0)} ?? MailLog(defaults.stringArray(forKey:"post.dates") ?? [])
     static var read=Set(defaults.stringArray(forKey:"post.opened") ?? [])
-    static var unread:Bool {log.dates.contains{!read.contains($0)}}
+    static var unread:Bool {log.keys.contains{!read.contains($0)}}
     // The local creator marker is deliberately absent from distributed builds.
     static let creator=Bundle.main.bundleURL.pathExtension != "app" &&
         FileManager.default.fileExists(atPath:folder.deletingLastPathComponent().appendingPathComponent(".mail-reminder").path)
@@ -2238,13 +2454,26 @@ enum PetMail {
     static var checked=""
     static func check(){
         sync()
-        let day=MailLog.today(Date())
+        let now=Date(),day=MailLog.today(now)
         guard checked != day else{return}
         checked=day
-        guard log.deliver(on:day,theme:theme,from:catalog) else{return}
+        _=workJournal.generate(at:now)
+        workJournal.restoreDailySnapshots()
+        var addedCard=false
+        let existing=Set((log.postcards ?? []).map(\.week))
+        for (week,data) in workJournal.history where !existing.contains(week) {
+            guard let report=try? JSONDecoder().decode(WorkReport.self,from:data),report.end<day,
+                  let sunday=fmt.date(from:report.end),let monday=Calendar.current.date(byAdding:.day,value:1,to:sunday),
+                  let next=Calendar.current.date(byAdding:.day,value:7,to:monday) else{continue}
+            let delivered=now<next ? day:fmt.string(from:monday)
+            let card=WeeklyPostcard(week:week,end:report.end,delivered:delivered,skin:theme,grade:report.grade,total:report.total)
+            if log.deliver(card){addedCard=true}
+        }
+        let addedDaily=log.deliver(on:day,theme:theme,from:catalog)
+        guard addedCard || addedDaily else{return}
         defaults.set(try? JSONEncoder().encode(log),forKey:"post.history")
         if MailWindow.active?.window.isVisible==true { MailWindow.active?.render() }
-        if !mini && !napping {named("say('收到一封远方来信啦！',3200)")}
+        if !mini && !napping {named(addedCard ? "say('上周的山水明信片寄到啦，去信箱看看吧～',3200)":"say('收到一封远方来信啦！',3200)")}
     }
 }
 
@@ -2274,16 +2503,27 @@ final class MailWindow:NSObject,WKNavigationDelegate,WKScriptMessageHandler {
             page.callAsyncJavaScript("cachedImage(id,png)",arguments:["id":id,"png":data.base64EncodedString()],in:nil,in:.page,completionHandler:nil)
             return
         }
-        guard let day=message.body as? String,PetMail.log.dates.contains(day) else{return}
-        PetMail.read.insert(day)
+        guard let key=message.body as? String,PetMail.log.keys.contains(key) else{return}
+        PetMail.read.insert(key)
         defaults.set(Array(PetMail.read),forKey:"post.opened")
     }
     func render(){
-        let letters=PetMail.log.ids.map{ id -> [String] in
-            guard let art=PetMail.catalog.first(where:{$0.id==id}) else{return [id,"远方来信",""]}
-            return [id,art.title,art.note,FileManager.default.fileExists(atPath:PetMail.folder.appendingPathComponent(id+".png").path) ? "local":"cache"]
+        var entries=zip(PetMail.log.dates,PetMail.log.ids).map{ day,id -> (String,[String]) in
+            let art=PetMail.catalog.first(where:{$0.id==id})
+            return (day,[id,art?.title ?? "远方来信",art?.note ?? "",FileManager.default.fileExists(atPath:PetMail.folder.appendingPathComponent(id+".png").path) ? "local":"cache",day])
         }
-        page.callAsyncJavaScript("receive(dates,pet,opened,letters,theme)",arguments:["letters":letters,"theme":PetMail.theme,"dates":PetMail.log.dates,"pet":petName,"opened":Array(PetMail.read)],in:nil,in:.page,completionHandler:nil)
+        let history=workJournal.history
+        var dailyHours=[String:[[String]]]()
+        for card in PetMail.log.postcards ?? [] {
+            if let archive=history[card.week],let report=try? JSONDecoder().decode(WorkReport.self,from:archive),
+               report.total==card.total,report.end==card.end,let days=report.days,days.count==7,days.first?.date==card.week {
+                dailyHours[card.key]=days.map{[$0.date,$0.minutes.map{ShiftClock.text($0)} ?? "未记录"]}
+            }
+            let minutes=abs(card.total),duration=(card.total<0 ? "−":"")+"\(minutes/60) 小时 \(minutes%60) 分"
+            entries.append((card.delivered,[card.skin,"上周的山水明信片",card.message,"weekly",card.key,card.grade,card.week+" — "+card.end,duration]))
+        }
+        entries.sort{($0.0,$0.1[4])<($1.0,$1.1[4])}
+        page.callAsyncJavaScript("receive(dates,pet,opened,letters,theme,dailyHours)",arguments:["letters":entries.map{$0.1},"theme":PetMail.theme,"dates":entries.map{$0.0},"pet":petName,"opened":Array(PetMail.read),"dailyHours":dailyHours],in:nil,in:.page,completionHandler:nil)
     }
     func show(){
         PetMail.check()
@@ -2324,10 +2564,10 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     }
     func key(_ i:Int)->String {keys[i]+"."+fmt.string(from:Date())}
     func refresh(){
-        let current=fmt.string(from:Date())+String(wallet.balance)+String(seconds)
+        let off=offShort(),work=todayWork(),current=[day,String(wallet.balance),work,off].joined(separator:"|")
         if !menuMode && stamp==current {return}
         stamp=current
-        view.evaluateJavaScript("update('\(timeText(seconds))','\(timeText(streak))',\(defaults.integer(forKey:key(0))),\(defaults.integer(forKey:key(1))),\(wallet.balance),'\(offCountdown())')",completionHandler:nil)
+        view.evaluateJavaScript("update('\(work)',\(defaults.integer(forKey:key(0))),\(defaults.integer(forKey:key(1))),\(wallet.balance),'\(off)')",completionHandler:nil)
     }
     func show(menu:Bool=false,secret:Bool=false){
         interacted()
@@ -2335,7 +2575,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         menuMode=menu
         stamp=""
         let face=petHTML.components(separatedBy:"<g id=\"face\">")[1].components(separatedBy:"<g id=\"paws\">")[0]
-        var state:[String:Any]=["favorites":signatureFaces[personality],"secret":secret,"bond":wallet.bond,"thresholds":bondThresholds,"stages":bondTypes,"auto":manualMood==nil,"balance":wallet.balance,"prices":giftPrices,"ink":ink,"emotes":emotes,"name":petName,"kind":types[personality],"types":types,"menu":menu,"running":running,"follow":follow,"nap":napping,"mini":mini,"labels":labels,"minutes":keysForReminders(),"today":timeText(seconds),"session":timeText(streak),"counts":[defaults.integer(forKey:key(0)),defaults.integer(forKey:key(1))]]
+        var state:[String:Any]=["favorites":signatureFaces[personality],"secret":secret,"bond":wallet.bond,"thresholds":bondThresholds,"stages":bondTypes,"auto":manualMood==nil,"balance":wallet.balance,"prices":giftPrices,"ink":ink,"emotes":emotes,"name":petName,"kind":types[personality],"types":types,"menu":menu,"running":running,"follow":follow,"nap":napping,"mini":mini,"labels":labels,"minutes":keysForReminders(),"today":todayWork(),"counts":[defaults.integer(forKey:key(0)),defaults.integer(forKey:key(1))]]
         state["salary"]=salary
         state["milk"]=milk
         if menu && !secret {PetMail.check()}
@@ -2344,7 +2584,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         state["sheep"]=sheep
         state["frog"]=frog
         state["emoteIDs"]=emoteIDs
-        state["off"]=offCountdown()
+        state["off"]=offShort()
         state["aliases"]=community.aliases
         state["id"]=petID;state["scores"]=community.wins;state["handle"]=community.handle
         state["guest"]=visit.guest?.name ?? "";state["online"]=community.online
@@ -2487,15 +2727,15 @@ const s=\#(json), $=id=>document.getElementById(id),main=document.querySelector(
 const send=(id,value='')=>webkit.messageHandlers.cat.postMessage({id,value})
 $('name').textContent=s.name
 $('kind').textContent=s.secret?(s.sheep?'绵绵心情':s.frog?'奶蛙心情':s.pup?'大耳狗心情':s.milk?'奶茶鼠心情':'小猫心情'):s.menu?'陪伴菜单':s.sheep?'美美绵绵 · 丁未迎春':s.frog?'奶蛙资料卡':s.pup?'大耳狗资料卡':s.milk?'奶茶鼠资料卡':'猫咪资料卡'
-function update(a,b,c,d,money=s.balance,off=s.off){
+function update(work,c,d,money=s.balance,off=s.off){
  if($('balance')&&money!==undefined){
    $('balance').textContent=money
    if(money>s.balance)$('receipt').textContent='＋'+(money-s.balance)+' 枚已到账'
    s.balance=money
    document.querySelectorAll('.shop button').forEach((btn,i)=>btn.disabled=money<s.prices[i]||s.nap)
  }
- s.today=a;s.session=b;s.counts=[c,d];if(off!==undefined)s.off=off
- if($('today')){$('today').textContent=a;$('session').textContent=b}
+ s.today=work;s.counts=[c,d];if(off!==undefined)s.off=off
+ if($('today'))$('today').textContent=work
  if($('offIn'))$('offIn').textContent=s.off||''
 
  if($('c0'))[c,d].forEach((n,i)=>$('c'+i).textContent=n+' 次')
@@ -2620,13 +2860,13 @@ function render(){
  $('edit').value=s.name
  document.querySelector('form').onsubmit=e=>{e.preventDefault();send(92,$('edit').value)}
  }else{
- main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>连续工作<strong id="session"></strong></div><div>距下班<strong id="offIn"></strong></div></div>'+
+ main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>距下班<strong id="offIn"></strong></div></div>'+
  row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
  '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':s.sheep?'美美绵绵':s.frog?'奶蛙':s.pup?'大耳狗':s.milk?'奶茶鼠':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+row('✉','来自远方的邮件',209,s.newMail?'新邮件  ›':'›')+
  '<hr>'+row('♡','希望主人健康',-15,'运动 / 喝水 / 护眼  ›')+
  '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('⟳','检查更新',208)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
- update(s.today,s.session,...s.counts)
+ update(s.today,...s.counts)
 }
 function selectItem(id){
  if(id===-15){main.innerHTML='<section id="page">'+row('‹','希望主人健康',-6,'返回')+'<hr>'+s.labels.map((t,i)=>row(['✧','♧','◉'][i],t+'提醒',-3-i,s.minutes[i]+' 分钟  ›')).join('')+'</section>';return}
@@ -2639,7 +2879,7 @@ function selectItem(id){
    }).join('')+'</div><small>形象和卡片配色会一起切换</small>'
    return
  }
- if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup||s.frog||s.sheep)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
+ if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(25)">来财来财</button><button onclick="selectItem(26)">击破黑暗</button><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup||s.frog||s.sheep)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
  if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+row('☆','工作受气包',21,'沙包 / 布偶')+row('💥','让人暴躁的工单',24,'联网')+'</section>';return}
  if(id===-6)return render()
  if(id>=0)return send(id)
@@ -2804,6 +3044,7 @@ func performEmote(_ id:Int){
 }
 var previousGesture = -1
 var nextGesture=Date.timeIntervalSinceReferenceDate+12
+var nextFidget=Date.timeIntervalSinceReferenceDate+3
 func behave(){
     if mini || profile.card.isVisible {return}
     guard !dragging,blockers.isEmpty,let f=NSScreen.main?.visibleFrame else{return}
@@ -2827,6 +3068,12 @@ func behave(){
         if personality != 1 {nextAction=now+3.5;return}
     }
     let shyAway=personality==1 && now-touched>=5
+    func offerFidget(){
+        guard hide==0,now>=nextFidget,now+1<nextGesture,hypot(target.x-panel.frame.minX,target.y-panel.frame.minY)<1 else{return}
+        nextFidget=now+[11.0,15,22,13,24][personality]+Double.random(in:0...5)
+        js("idleFidget(\(peek))")
+    }
+    if now+1<nextAction {offerFidget()}
     if !peek && now>=nextGesture && now>=nextAction {
         if shyAway && hypot(mouse.x-panel.frame.midX,mouse.y-panel.frame.minY-20)<135 {
             nextGesture=now+Double.random(in:14...22)
@@ -2874,7 +3121,7 @@ func behave(){
             if !peek {target=bounded(NSPoint(x:CGFloat.random(in:f.minX...max(f.minX,f.maxX-224)),y:CGFloat.random(in:f.minY...max(f.minY,f.maxY-222))))}
         } else if r<0.9 {act("tilt")} else {named("say('陪我玩一会儿吧～')")}
     case 2:
-        if r<0.55 {act("sleep",14000)} else if r<0.78 && !peek && !milk {loafUntil=now+10;act("flat",10000)} else {act(r<0.9 ? "rub":"yawn")}
+        if r<0.55 {act("sleep",14000)} else if r<0.78 {offerFidget()} else {act(r<0.9 ? "rub":"yawn")}
     case 3:
         if r<0.75 || now-touched>45 {approach()} else {act("rub")}
     case 4:
@@ -4054,6 +4301,8 @@ final class GlassEffect {
     let overlay=NSPanel(contentRect:NSMakeRect(0,0,840,680),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
     let page=WKWebView()
     var cleanup:DispatchWorkItem?
+    var scenePanel:NSPanel?
+    var isVisible:Bool {overlay.isVisible || scenePanel != nil}
     init(){
         overlay.isOpaque=false
         overlay.backgroundColor = .clear
@@ -4068,8 +4317,33 @@ final class GlassEffect {
     }
     func dismiss(){
         cleanup?.cancel()
+        cleanup=nil
+        scenePanel?.orderOut(nil)
+        scenePanel=nil
         overlay.orderOut(nil)
         page.evaluateJavaScript("stopGlass()",completionHandler:nil)
+    }
+    enum Scene:String {case coins,shatter}
+    func playFullScreen(_ scene:Scene){
+        guard !napping,!dragging,panel.isOnActiveSpace,let display=panel.screen else{return}
+        dismiss()
+        let start=Int64(Date().timeIntervalSince1970*1000)+200
+        let html="<!doctype html><html data-scene='\(scene.rawValue)' data-start='\(start)' data-ink='\(ink)'>"+screenEffectHTML
+        let screen=NSPanel(contentRect:display.frame,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        screen.isOpaque=false;screen.backgroundColor = .clear;screen.hasShadow=false
+        screen.ignoresMouseEvents=true;screen.hidesOnDeactivate=false
+        screen.collectionBehavior=[.fullScreenAuxiliary,.ignoresCycle]
+        screen.level = .statusBar
+        screen.setFrame(display.frame,display:false)
+        let effect=WKWebView(frame:NSRect(origin:.zero,size:display.frame.size))
+        effect.setValue(false,forKey:"drawsBackground")
+        screen.contentView=effect
+        scenePanel=screen
+        effect.loadHTMLString(html,baseURL:nil)
+        screen.orderFrontRegardless()
+        let work=DispatchWorkItem{[weak self] in self?.dismiss()}
+        cleanup=work
+        DispatchQueue.main.asyncAfter(deadline:.now()+5.5,execute:work)
     }
     func play(_ smash:Bool){
         guard !napping,!dragging else{return}
@@ -4188,6 +4462,89 @@ function playGlass(smash,dir,ink,milk,salary,pup,frog){
 }
 </script>
 """#
+let screenEffectHTML=#"""
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;pointer-events:none}canvas{display:block}</style>
+<canvas aria-hidden="true"></canvas><script>
+const {scene,start,ink}=document.documentElement.dataset, mono=ink==='true'
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const canvas=document.querySelector('canvas'), brush=canvas.getContext('2d')
+const width=innerWidth,height=innerHeight,scale=Math.min(devicePixelRatio||1,2,3200/Math.max(width,height))
+canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale)
+brush.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
+const range=(low,high)=>low+Math.random()*(high-low),unit=value=>Math.max(0,Math.min(1,value)),turn=Math.PI*2
+function mint(){
+ const tile=document.createElement('canvas');tile.width=tile.height=80
+ const pen=tile.getContext('2d');pen.translate(40,40)
+ const metal=pen.createLinearGradient(-25,-30,25,30)
+ for(const [offset,color] of [[0,mono?'#777':'#bb6a12'],[.34,mono?'#fff':'#fff6aa'],[.59,mono?'#ccc':'#ffd65a'],[1,mono?'#888':'#dc8c20']])metal.addColorStop(offset,color)
+ pen.fillStyle=metal;pen.strokeStyle=mono?'#555':'#975716';pen.lineWidth=3
+ pen.beginPath();pen.arc(0,0,35,0,turn);pen.rect(-7,-7,14,14);pen.fill('evenodd');pen.stroke()
+ pen.strokeStyle=mono?'#eee':'#fff1a0';pen.lineWidth=2;pen.beginPath();pen.arc(0,0,29,0,turn);pen.stroke()
+ for(let quadrant=0;quadrant<4;quadrant++){
+   pen.rotate(Math.PI/2);pen.fillRect(-7,-21,14,3);pen.fillRect(-2,-24,4,10)
+ }
+ return tile
+}
+function coinRain(){
+ const stamp=mint(),count=Math.min(reduced?45:190,Math.max(32,Math.round(width*height/(reduced?36000:12000))))
+ const coins=Array.from({length:count},(_,index)=>({x:(index+Math.random())/count*width,
+   delay:range(-.48,2.85),fall:range(1.05,1.62),size:range(17,43),phase:range(0,turn),drift:range(-36,36)}))
+ return time=>{
+   for(const coin of coins){
+     const travel=(time-coin.delay)/coin.fall
+     if(travel<0||travel>1)continue
+     const left=coin.x+coin.drift*Math.sin(travel*Math.PI),top=-coin.size+(height+2*coin.size)*(.55*travel+.45*travel*travel)
+     brush.save();brush.globalAlpha=(reduced?.55:.95)*unit(time*5)
+     brush.translate(left,top);brush.rotate(.24*Math.sin(coin.phase+travel*4))
+     const flip=reduced?1:.19+.81*Math.abs(Math.cos(coin.phase+travel*8))
+     brush.drawImage(stamp,-coin.size*flip/2,-coin.size/2,coin.size*flip,coin.size);brush.restore()
+   }
+ }
+}
+function breakDarkness(){
+ const radius=Math.hypot(width,height),origin=[width*.5,height*.49],sectors=17,shards=[]
+ const directions=Array.from({length:sectors},(_,index)=>turn*(index+range(-.22,.22))/sectors)
+ let previous=directions.map(()=>origin)
+ for(const distance of [.105,.25,.49,1.08]){
+   const ring=directions.map(angle=>{
+     const reach=distance*radius*range(.89,1.11),ray=angle+range(-.045,.045)
+     return [origin[0]+reach*Math.cos(ray),origin[1]+reach*Math.sin(ray)]
+   })
+   ring.forEach((point,index)=>{
+     const next=(index+1)%sectors,points=previous[index]===origin?[origin,point,ring[next]]:[previous[index],point,ring[next],previous[next]]
+     const cx=points.reduce((sum,pt)=>sum+pt[0],0)/points.length,cy=points.reduce((sum,pt)=>sum+pt[1],0)/points.length
+     shards.push({points:points.map(([px,py])=>[px-cx,py-cy]),cx,cy,delay:distance*.34+range(0,.12),spin:range(-.68,.68),tone:Math.floor(range(19,36))})
+   })
+   previous=ring
+ }
+ return time=>{
+   const veil=unit(time/.48)*(reduced?.58:.9)
+   for(const shard of shards){
+     const crack=unit((time-.49-shard.delay)/.45),fall=unit((time-1.24-shard.delay)/1.43)
+     if(fall===1)continue
+     const motion=fall*fall*(reduced?.12:1)
+     brush.save();brush.translate(shard.cx+(shard.cx-origin[0])*.8*motion,shard.cy+((shard.cy-origin[1])*.54+height*.48)*motion)
+     brush.rotate(shard.spin*motion);brush.scale(1-.25*motion,1-.12*motion)
+     brush.beginPath();shard.points.forEach(([px,py],index)=>index?brush.lineTo(px,py):brush.moveTo(px,py));brush.closePath()
+     brush.globalAlpha=veil*(1-fall*fall);const tone=shard.tone
+     brush.fillStyle=`rgb(${tone-5},${tone},${tone+(mono?0:12)})`;brush.fill()
+     brush.globalAlpha*=crack*(1-fall);brush.lineWidth=1.5;brush.strokeStyle=mono?'#ededed':'#c0e7ff';brush.stroke();brush.restore()
+   }
+ }
+}
+const coins=scene==='coins',paint=coins?coinRain():breakDarkness(),duration=coins?4.5:3.25
+const offset=performance.now()+Number(start)-Date.now()
+function frame(now){
+ const time=(now-offset)/1000
+ brush.clearRect(0,0,width,height)
+ if(time>=duration)return
+ if(time>=0)paint(time)
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
+"""#
 let glass=GlassEffect()
 
 
@@ -4200,12 +4557,10 @@ final class Actions:NSObject, NSMenuDelegate {
             item.tag = tag
         }
         if m === petMenu {add(recallReady ? "找回猫咪      ⌘、":"找回猫咪",9)}
-        add("今日工时 "+String(format:"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60),0)
+        add("今日工时 "+todayWork(),0)
         m.items.last?.isEnabled = false
         add(running ? "暂停计时" : "继续上班",1)
         add(follow ? "✓ 跟随当前窗口" : "跟随当前窗口",2)
-        add("连续工作 "+timeText(streak),0)
-        m.items.last?.isEnabled=false
         add(napping ? "熟睡中 · 连点三次唤醒":"趴着睡一会儿",4)
         m.items.last?.isEnabled = !napping
         func group(_ title:String,_ entries:[(String,Int)]){
@@ -4217,7 +4572,7 @@ final class Actions:NSObject, NSMenuDelegate {
                 item.target=self
             }
         }
-        group("表情与动作",[("轻敲屏幕",22),("敲碎屏幕",23)]+(milk ? [] : [("摊成一团",5)])+emotes.indices.map{(emotes[$0],(emoteIDs[$0]>100 ? 400:100)+emoteIDs[$0])})
+        group("表情与动作",[("来财来财",25),("击破黑暗",26),("轻敲屏幕",22),("敲碎屏幕",23)]+(milk ? [] : [("摊成一团",5)])+emotes.indices.map{(emotes[$0],(emoteIDs[$0]>100 ? 400:100)+emoteIDs[$0])})
         group("形象",[(ink || salary || milk || pup || frog || sheep ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72),(milk ? "✓ 奶茶鼠":"奶茶鼠",73),(pup ? "✓ 大耳狗":"大耳狗",74),(frog ? "✓ 奶蛙":"奶蛙",75),(sheep ? "✓ 美美绵绵":"美美绵绵",76)])
         add(PetMail.title+(PetMail.unread ? "  •":""),209)
         group("小游戏",[("五子棋",20),("工作受气包",21),("让人暴躁的工单",24)])
@@ -4247,12 +4602,12 @@ final class Actions:NSObject, NSMenuDelegate {
     @objc func choose(_ item:NSMenuItem){
         interacted()
         let id=item.tag
-        if glass.overlay.isVisible {glass.dismiss()}
+        if glass.isVisible {glass.dismiss()}
         switch id {
         case 209: MailWindow.shared.show()
         case 208: checkRelease(manual:true)
         case 1:
-            tick();running.toggle();streak=0;defaults.set(!running,forKey:"paused");save();display()
+            tick();running.toggle();recordShift();streak=0;defaults.set(!running,forKey:"paused");save();display()
             if salary && !napping && !mini {performEmote(running ? 41:45)}
         case 2: follow.toggle();defaults.set(follow,forKey:"follow");target=home
         case 5:
@@ -4280,7 +4635,7 @@ final class Actions:NSObject, NSMenuDelegate {
             ink=id==71
             defaults.set(ink,forKey:"inkCat")
             let apply="document.documentElement.classList.toggle('sheep',\(sheep));document.documentElement.classList.toggle('ink',\(ink));document.documentElement.classList.toggle('salary',\(salary));document.documentElement.classList.toggle('milk',\(milk));document.documentElement.classList.toggle('pup',\(pup));document.documentElement.classList.toggle('frog',\(frog))"
-            js(apply+";if(mode==='mood'||(isMilk()&&mode==='flat'))act('idle',1)")
+            js("stopIdleFidget();"+apply+";if(mode==='mood'||(isMilk()&&mode==='flat'))act('idle',1)")
             if salary && !napping && !mini {performEmote(43)}
             if sheep && !napping && !mini {performEmote(161)}
             if frog && !napping && !mini {performEmote(125)}
@@ -4293,13 +4648,15 @@ final class Actions:NSObject, NSMenuDelegate {
             display()
             break
         case 22,23: glass.play(id==23)
+        case 25: glass.playFullScreen(.coins)
+        case 26: glass.playFullScreen(.shatter)
         case 24: tickets.show()
         case 21: breakWindow.show()
         case 20: fiveWindow.show()
         case 9: recallCat()
         case 7: toggleMini()
         case 8: if mini {toggleMini()};profile.show()
-        case 6: save();app.terminate(nil)
+        case 6: recordShift();save();app.terminate(nil)
         case 10...15:
             if id != 15 {defaults.set(id-10,forKey:"personality")}
             defaults.set(id != 15,forKey:"fixedMood")
@@ -4357,7 +4714,7 @@ final class Touch:NSView {
     override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
     override func mouseDown(with event:NSEvent){
         secretClicks=SecretClicks()
-        if glass.overlay.isVisible {glass.dismiss()}
+        if glass.isVisible {glass.dismiss()}
         start = NSEvent.mouseLocation
         base = cloudPawWindow.frame.origin
         pending?.invalidate()
@@ -4448,7 +4805,7 @@ let frameTimer=Timer(timeInterval:1/30,repeats:true){_ in render()}
 RunLoop.main.add(frameTimer,forMode:.common)
 signal(SIGTERM,SIG_IGN)
 let stopSignal=DispatchSource.makeSignalSource(signal:SIGTERM,queue:.main)
-stopSignal.setEventHandler {save();defaults.synchronize();app.terminate(nil)}
+stopSignal.setEventHandler {recordShift();save();defaults.synchronize();app.terminate(nil)}
 stopSignal.resume()
 community.start()
 if Bundle.main.bundleIdentifier=="local.cloudpaw.pet" {
