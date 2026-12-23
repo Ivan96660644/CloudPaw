@@ -10,6 +10,8 @@ mkdir -p "$app/Contents/Resources/Album"
 cp Album/index.html Album/catalog.json Album/*.png "$app/Contents/Resources/Album/"
 mkdir -p "$app/Contents/Resources/Album/Weekly"
 cp Album/Weekly/*.jpg "$app/Contents/Resources/Album/Weekly/"
+mkdir -p "$app/Contents/Resources/Home"
+cp Home/house.js "$app/Contents/Resources/Home/"
 for cpu in arm64 x86_64; do
   swiftc -module-cache-path "$TMPDIR/CloudPawModules" -target "$cpu-apple-macos13.0" -module-name CloudPaw -O main.swift -o "$tmp/$cpu"
 done

@@ -12,6 +12,10 @@ precondition(release.newer(than:"1.3.2"))
 precondition(!release.newer(than:release.version))
 precondition(!release.newer(than:"99.0.0"))
 precondition(PublishedRelease(Data("{}".utf8)) == nil)
+precondition(release.zip.absoluteString=="https://github.com/Ivan96660644/CloudPaw/releases/latest/download/CloudPaw-macOS.zip")
+if let expected=ProcessInfo.processInfo.environment["EXPECT_RELEASE_TAG"] {precondition(release.tag==expected)}
+let wrongTag:[String:Any]=["tag_name":"v10.0.0","assets":[["state":"uploaded","browser_download_url":"https://github.com/Ivan96660644/CloudPaw/releases/download/v9.0.0/CloudPaw-macOS.zip"]]]
+precondition(PublishedRelease(try! JSONSerialization.data(withJSONObject:wrongTag)) == nil)
 print(release.tag,release.zip)
 SWIFT
 } > "$tmp/check.swift"

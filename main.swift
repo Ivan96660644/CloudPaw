@@ -1,15 +1,16 @@
 import Cocoa
 import Carbon.HIToolbox
 import WebKit
+import JavaScriptCore
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let defaults = UserDefaults.standard
-let releaseVersion = "1.5.0"
+let releaseVersion = "1.6.0"
 var checkingRelease=false, installingRelease=false, manualReleaseRequested=false
 struct PublishedRelease {
     let tag:String
-    let zip:URL
+    let zip=URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/latest/download/CloudPaw-macOS.zip")!
     let digest:String?
     var version:String {String(tag.dropFirst())}
     func newer(than local:String)->Bool {version.compare(local,options:.numeric) == .orderedDescending}
@@ -17,12 +18,11 @@ struct PublishedRelease {
         guard let obj=try? JSONSerialization.jsonObject(with:data) as? [String:Any],
               let tag=obj["tag_name"] as? String,
               tag.range(of:#"^v[0-9]+\.[0-9]+\.[0-9]+$"#,options:.regularExpression) != nil,
-              let zip=URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/download/"+tag+"/CloudPaw-macOS.zip"),
+              let taggedZip=URL(string:"https://github.com/Ivan96660644/CloudPaw/releases/download/"+tag+"/CloudPaw-macOS.zip"),
               let assets=obj["assets"] as? [[String:Any]],
-              let asset=assets.first(where:{$0["browser_download_url"] as? String == zip.absoluteString && $0["state"] as? String == "uploaded"}) else{return nil}
+              let asset=assets.first(where:{$0["browser_download_url"] as? String == taggedZip.absoluteString && $0["state"] as? String == "uploaded"}) else{return nil}
         self.digest=asset["digest"] as? String
         self.tag=tag
-        self.zip=zip
     }
 }
 var canInstallRelease:Bool {
@@ -435,6 +435,8 @@ body:not(.peek):not(.mini) #face{transform:scale(1,.97)}
  72%{transform:scale(1.024,.975)}
  85%{transform:scale(.994,1.012)}}
 #ears{animation:flick 6.3s infinite}
+.skywatch #pose{rotate:var(--sky-tilt,0deg);translate:0 -2px;transition:rotate .65s ease-out,translate .65s ease-out}
+@media(prefers-reduced-motion:reduce){.skywatch #pose{rotate:0deg;translate:none}}
 @keyframes flick{72%,78%{transform:none}75%{transform:scale(1.016,.98)}}
 #eyes,#closed{transform-origin:112px 139px;transition:transform .11s}
 #closed,#heart,#open{opacity:0}
@@ -799,6 +801,19 @@ function holdPaw(p=0){
  until=Infinity
  classes.add('holding')
  movePaw(0,0)
+}
+let skySide=0,skyLineAt=0
+const snowLine='斗转星移下，又下雪了。'
+function watchSky(scene,side,speak=true){
+ act('skywatch',Infinity);skySide=side<0?-1:1
+ document.body.style.setProperty('--sky-tilt',(isSheep()?3:skySide*3)+'deg')
+ skyLineAt=scene==='snow'&&speak?Date.now()+2200:0
+}
+function endSkyWatch(){
+ skyLineAt=0
+ if(mode==='skywatch')act('idle',1)
+ document.body.style.removeProperty('--sky-tilt')
+ if(el('note').firstChild.textContent.endsWith('：'+snowLine))el('note').style.opacity=0
 }
 function movePaw(x,y){
  const style=el('reach').style
@@ -1852,6 +1867,25 @@ function companion(text,spar,dir){
    anim.onfinish=()=>paw.style.display=''
  }
 }
+let houseMoves=[],houseGlove=null
+function housePunch(dir,hit=false){
+ for(const move of houseMoves)move.cancel();houseMoves=[];houseGlove?.remove();houseGlove=null
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const offset=dir*(reduced?2:hit?12:20)
+ houseMoves.push(el('bounce').animate([{transform:'none'},{transform:`translateX(${offset}px) rotate(${dir*(hit?4:2)}deg)`},{transform:'none'}],{duration:hit?380:460,easing:'ease-out'}))
+ if(hit){blink=Date.now()+220;return}
+ const glove=document.createElementNS('http://www.w3.org/2000/svg','g');houseGlove=glove
+ glove.innerHTML='<path d="M-13 7q-4-7 2-12q2-10 9-7q12-4 15 5q6 8-1 14l-7 5h-13z" fill="#ed8884" stroke="#62444d" stroke-width="2"/><path d="M-12 6l9 5-4 6-10-5z" fill="#fff2df" stroke="#62444d" stroke-width="2"/>'
+ el('bounce').append(glove)
+ const pos=dir>0?167:56;glove.setAttribute('transform',`translate(${pos} 151) scale(${dir} 1)`)
+ const jab=glove.animate([{opacity:0,translate:'0px 4px'},{opacity:1,translate:`${dir*(reduced?3:24)}px -3px`},{opacity:0,translate:'0px 1px'}],480)
+ houseMoves.push(jab);jab.onfinish=()=>{glove.remove();if(houseGlove===glove)houseGlove=null}
+}
+function houseScene(scene,slot,dir){
+ if(scene==='meteors'||scene==='snow'){watchSky(scene,dir,false);say((scene==='snow'?['雪落在你耳尖啦～','挨近一点，好暖。']:['看，那边也有一颗！','我们一起许个愿吧。'])[slot%2],2400);return}
+ if(scene==='coins'){expression(slot%2?10:12);say(slot%2?'给你留一枚！':'接住小金币啦～',2100)}
+ else if(scene==='shatter'){expression(slot%2?15:3);say(slot%2?'别怕，有我呢。':'呀！借我躲一下～',2100)}
+}
 function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  if(fidgetMotions.length&&(drag||nap||peek!==fidgetPeeking||hide||classes.contains('mini')||classes.contains('holding')||reducedFidgets.matches||Math.hypot(vx,vy)>1))stopIdleFidget()
  const lifted=drag&&(isSalary()||isMilk()||isPup()||isFrog())
@@ -1892,8 +1926,10 @@ function frame(x,y,peek,hide,drag,nap,dx,dy,vx,vy){
  classes.toggle('tucked',peek&&hide>0)
  document.body.style.setProperty('--offset',(hide===111?8:4)+'px')
  el('face').style.clipPath=peek&&hide?'inset(0 0 '+hide+'px 0)':''
- if(isSheep())document.querySelector('.ramEye').style.translate=(1.6*Math.tanh((x-88)/80))+'px '+(1.2*Math.tanh((y-68)/80))+'px'
- el('gaze').style.transform='translate('+5*Math.tanh((x-112)/90)+'px,'+4*Math.tanh((y-140)/85)+'px)'
+ const watching=mode==='skywatch'
+ if(watching&&skyLineAt&&now>=skyLineAt){skyLineAt=0;say(snowLine,4300)}
+ if(isSheep())document.querySelector('.ramEye').style.translate=(watching?skySide:1.6*Math.tanh((x-88)/80))+'px '+(watching?-1.8:1.2*Math.tanh((y-68)/80))+'px'
+ el('gaze').style.transform='translate('+(watching?skySide*3:5*Math.tanh((x-112)/90))+'px,'+(watching?-6:4*Math.tanh((y-140)/85))+'px)'
  if(lifted){
    el('bounce').style.transform='rotate('+(17*swing)+'deg) scale('+(1-.04*lift)+','+(1+.075*lift)+')'
    el(torso).style.transform='rotate('+(9*swing)+'deg) scaleY('+(1+.08*lift)+')'
@@ -1945,9 +1981,13 @@ struct CoinWallet {
         return true
     }
     var bond:Int {ledger["bond"] ?? 0}
-    mutating func spend(_ cost:Int)->Bool{
+    mutating func debit(_ cost:Int)->Bool{
         guard cost>0,balance>=cost else{return false}
         ledger["balance"]=balance-cost
+        return true
+    }
+    mutating func spend(_ cost:Int)->Bool{
+        guard debit(cost) else{return false}
         ledger["bond"]=bond+cost
         return true
     }
@@ -2180,8 +2220,8 @@ func tick(){
     display()
 }
 func suspend(_ reason:String,_ on:Bool){
-    if on {tick();blockers.insert(reason);streak=0;save()}
-    else {blockers.remove(reason);recordShift()}
+    if on {house.run("clear");house.run("online",["value":false]);if glass.isVisible {glass.dismiss()};tick();blockers.insert(reason);streak=0;save()}
+    else {blockers.remove(reason);recordShift();if blockers.isEmpty{house.run("online",["value":community.online])}}
     last=ProcessInfo.processInfo.systemUptime
     display()
 }
@@ -2585,11 +2625,12 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         state["frog"]=frog
         state["emoteIDs"]=emoteIDs
         state["off"]=offShort()
+        state["releaseVersion"]=releaseVersion
         state["aliases"]=community.aliases
         state["id"]=petID;state["scores"]=community.wins;state["handle"]=community.handle
-        state["guest"]=visit.guest?.name ?? "";state["online"]=community.online
+        state["house"]=house.state;state["online"]=community.online
         state["whacks"]=community.whacks
-        state["enabled"]=community.enabled;state["items"]=accessories;state["wear"]=outfit
+        state["items"]=accessories;state["wear"]=outfit
         state["protectedNames"]=community.localNames
         let json=String(decoding:try! JSONSerialization.data(withJSONObject:state),as:UTF8.self).replacingOccurrences(of:"<",with:"\\u003c")
         view.loadHTMLString(themed(#"""
@@ -2597,6 +2638,7 @@ final class Profile:NSObject,NSWindowDelegate,WKScriptMessageHandler {
 <style>
 *{box-sizing:border-box}body{margin:0;background:white;border-radius:21px;border:1px solid #efdfe6;height:100vh;overflow:auto;padding:9px;color:#403442;font:12px -apple-system,system-ui;-webkit-user-select:none}
 header,.row,button,.stats{display:flex;align-items:center;gap:6px}
+.houseContact{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:6px 0;border-bottom:1px dashed currentColor}.houseContact b{width:100%;font-size:12px;overflow-wrap:anywhere}.houseContact button{width:auto;min-height:22px;padding:3px 6px;font-size:11px}
 header{background:linear-gradient(115deg,#ffebef,#fff6fa 60%,#f2edff);border-radius:15px;padding:6px 9px;height:56px;margin-bottom:6px}
 svg{width:41px;flex:none}#closed,#open{display:none}
 b{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:129px}
@@ -2785,20 +2827,35 @@ function ranking(tab=rankTab){
 function markOutfit(){
  document.querySelectorAll('.closet button').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===s.wear)))
 }
+function houseUpdate(model){
+ s.house=model
+ if(section===-11){const text=$('friend')?.value||'',focus=document.activeElement===$('friend');socialPage(-11);$('friend').value=text;if(focus)$('friend').focus()}
+ else if(section===-16)socialPage(-16)
+ else if(section===0&&s.menu&&!s.secret)render()
+}
+function contactRow(label,actions){
+ const box=document.createElement('section'),title=document.createElement('b');box.className='houseContact';title.textContent=label;box.append(title)
+ for(const [caption,action,id] of actions){const button=document.createElement('button');button.textContent=caption;button.onclick=()=>send(action,id);box.append(button)}
+ main.append(box)
+}
 function socialPage(id){
  section=id
  if(id===-10||id===-14){section=-10;ranking(id===-14?1:rankTab);return}
  if(id===-11){
- main.innerHTML=row('‹','找好友',-6,'返回')+'<h4>我的宠物 ID</h4><div class="row"><input readonly id="mine"><button class="save" onclick="send(202)">复制</button></div><small>仅分享给可信好友。持有 ID 的人可在你在线时邀请分身，看到昵称、形象与装扮。</small>'+row('◎','允许好友邀请',203,s.enabled?'已开启':'已关闭')+'<hr><h4>邀请好友的宠物</h4><div class="row"><input id="friend" maxlength="20" placeholder="粘贴好友 ID"><button class="save" id="invite">邀请</button></div><small id="notice"></small>'
+ main.innerHTML=row('‹','找好友',-6,'返回')+'<h4>我的宠物 ID</h4><div class="row"><input readonly id="mine"><button class="save" onclick="send(202)">复制</button></div><small>只分享给可信好友。首次添加需对方确认，之后可一键互访。</small><hr><div class="row"><input id="friend" maxlength="20" placeholder="输入好友宠物 ID"><button class="save" id="invite">添加</button></div><small id="notice"></small>'
  $('mine').value=s.id
  $('invite').onclick=()=>send(204,$('friend').value)
  notice(s.online?'已连接 · 对方需要在线':'正在连接中转…')
- if(s.guest){
-   main.insertAdjacentHTML('beforeend','<h4 id="visiting"></h4>'+row('♡','一起聊天',205)+row('☆','友好切磋',206)+row('↗','送好友回家',207)+'<small>左键点击好友宠物查看金币与好感值，连点或右键可痛扁它并记入「狂扁小朋友」榜；右键还能踢它回家。</small>')
-   $('visiting').textContent=s.guest+' 正在做客'
- }
+ const home=s.house||{},skins={jelly:'果冻猫',ink:'线条小猫',salary:'薪资猫',milk:'奶茶鼠',pup:'大耳狗',frog:'奶蛙',sheep:'美美绵绵'}
+ for(const request of home.requests||[])contactRow(request.name+' 想成为好友',[['同意',682,request.id],['忽略',683,request.id]])
+ main.insertAdjacentHTML('beforeend','<h4>我的好友</h4>')
+ if(!home.friends?.length)contactRow('还没有好友，添加成功后会自动记在这里。',[])
+ else main.insertAdjacentHTML('beforeend','<small>金币和好感为上次同步的记录。</small>')
+ for(const friend of home.friends||[]){const here=home.guests.includes(friend.id),away=home.away?.id===friend.id;
+   contactRow(friend.name+' · '+skins[friend.skin]+(here?' · 在我家':'')+' · 金币 '+friend.balance+' / 好感 '+friend.bond,[...(here?[['一起聊天',205,friend.id],['友好切磋',206,friend.id],['送 TA 回家',686,friend.id]]:[['邀请来我家',680,friend.id]]),...(away?[['回家',685,friend.id]]:[['去 TA 家',681,friend.id]])])}
  return
  }
+ if(id===-16&&s.secret){main.innerHTML=row('‹','我家的大门',-6,'返回')+row('⌂',s.house?.open?'大门开着 · 点击关门':'大门关着 · 点击开门',687)+'<small>开门时，已确认的好友可直接邀请你或来做客。关门会送客并召回你的宠物。</small>';return}
  if(id===-12){
  main.innerHTML=row('‹','装扮',-6,(s.items.length-1)+' 件 · 点击试戴')+'<div class="closet"></div><small>再次邀请时，好友也能看到新造型。</small>'
  const grid=main.querySelector('.closet')
@@ -2835,7 +2892,7 @@ function render(){
    main.innerHTML='<div class="tile"><div class="row">♡ 亲密度 <strong>'+s.bond+'</strong><em>'+s.kind+'型</em></div><div class="meter"><div style="width:'+Math.min(100,s.bond*100/s.thresholds[3])+'%"></div></div><small>'+hint+'</small></div>'+
    '<h4>成长模式</h4>'+row('♡','自动成长',15,s.auto?'✓':'')+
    '<hr><h4>手动选择 · 暂停自动切换</h4>'+s.types.map((t,j)=>row('◇',t+'型',10+j,!s.auto&&s.kind===t?'✓':'')).join('')+
-   '<hr><small>'+(s.sheep?'逗羊':s.frog?'逗蛙':s.pup?'逗狗':s.milk?'逗鼠':'逗猫')+' +1　猫条 +5　鲜花 +10</small><hr>'+row('✧','沙包反击名单',-13,'管理  ›')
+   '<hr><small>'+(s.sheep?'逗羊':s.frog?'逗蛙':s.pup?'逗狗':s.milk?'逗鼠':'逗猫')+' +1　猫条 +5　鲜花 +10</small><hr>'+row('⌂','我家的大门',-16,s.house?.open?'开着  ›':'关着  ›')+row('✧','沙包反击名单',-13,'管理  ›')
    return
  }
  if(!s.menu){
@@ -2861,10 +2918,10 @@ function render(){
  document.querySelector('form').onsubmit=e=>{e.preventDefault();send(92,$('edit').value)}
  }else{
  main.innerHTML='<div class="stats"><div>今日工时<strong id="today"></strong></div><div>距下班<strong id="offIn"></strong></div></div>'+
- row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
+ (s.house?.away?row('⌂','回家',685,s.house.away.confirmed?'正在做客':'正在出发')+(s.house.away.confirmed?row('☆','拳击对方宠物',684,'卡通切磋'): ''):'')+row(s.running?'Ⅱ':'▷',s.running?'暂停计时':'继续上班',1)+row('◎','跟随当前窗口',2,s.follow?'已开启':'已关闭')+
  '<hr>'+row('☾',s.nap?'熟睡中 · 连点三次唤醒':'趴着睡一会儿',4,'',s.nap)+row('◇','形象',-9,(s.salary?'薪资猫':s.ink?'线条小猫':s.sheep?'美美绵绵':s.frog?'奶蛙':s.pup?'大耳狗':s.milk?'奶茶鼠':'果冻猫')+'  ›')+row('✧','表情与动作',-8,'预览  ›',s.nap)+row('✉','来自远方的邮件',209,s.newMail?'新邮件  ›':'›')+
  '<hr>'+row('♡','希望主人健康',-15,'运动 / 喝水 / 护眼  ›')+
- '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('⟳','检查更新',208)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
+ '<hr>'+'<div class="quick">'+row('♕','排行榜',-10)+row('♡','找好友',-11)+row('⋈','装扮',-12)+'</div>'+row('●','小游戏',-7,'3 个游戏  ›')+row('♙','个人资料',8)+row('⟳','检查更新',208,'v'+s.releaseVersion)+row('◫',s.mini?'恢复猫咪':'最小化为图标',7)+row('↪','下班并退出',6)
  }
  update(s.today,...s.counts)
 }
@@ -2879,7 +2936,7 @@ function selectItem(id){
    }).join('')+'</div><small>形象和卡片配色会一起切换</small>'
    return
  }
- if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(25)">来财来财</button><button onclick="selectItem(26)">击破黑暗</button><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup||s.frog||s.sheep)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
+ if(id===-8){main.innerHTML='<section>'+row('‹','表情与动作',-6,'返回')+'<hr><div class="faces"><button onclick="selectItem(25)">来财来财 · 1 金币</button><button onclick="selectItem(26)">击破黑暗 · 1 金币</button><button onclick="selectItem(27)">一起来看流星雨 · 1 金币</button><button onclick="selectItem(28)">下雪了 · 1 金币</button><button onclick="selectItem(22)">轻敲屏幕</button><button onclick="selectItem(23)">敲碎屏幕</button>'+(s.milk?'':'<button onclick="selectItem(5)">摊成一团</button>')+[...new Set([...((s.salary||s.milk||s.pup||s.frog||s.sheep)?s.emotes.map((_,i)=>i).slice(41):[]),0,...s.favorites,...s.emotes.map((_,i)=>i)])].map(i=>'<button onclick="selectItem('+((s.emoteIDs[i]>100?400:100)+s.emoteIDs[i])+')">'+s.emotes[i]+'</button>').join('')+'</div></section>';return}
  if(id===-7){main.innerHTML='<section id="page">'+row('‹','小游戏',-6,'返回')+'<hr>'+row('●','五子棋',20,'单机 / 联网')+row('☆','工作受气包',21,'沙包 / 布偶')+row('💥','让人暴躁的工单',24,'联网')+'</section>';return}
  if(id===-6)return render()
  if(id>=0)return send(id)
@@ -2902,7 +2959,7 @@ render()
         card.makeKeyAndOrderFront(nil)
     }
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
-        guard let body=message.body as? [String:Any],let id=body["id"] as? Int else{return}
+        guard message.frameInfo.isMainFrame,let body=message.body as? [String:Any],let id=body["id"] as? Int else{return}
         if ((10...15).contains(id) || id==201) && (!moodMode || !card.isVisible) {return}
         let value=body["value"] as? String ?? ""
         switch id {
@@ -2911,12 +2968,11 @@ render()
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(petID,forType:.string)
             community.notice("已复制宠物 ID");return
-        case 203:
-            community.enabled.toggle();defaults.set(!community.enabled,forKey:"hideFromFriends")
-            view.evaluateJavaScript("s.enabled=\(community.enabled);socialPage(-11)",completionHandler:nil);return
-        case 204: community.find(value);return
-        case 205,206: visit.spar=id==206;visit.next=0;card.close();return
-        case 207: visit.leave();card.close();return
+        case 204,680...687:
+            guard card.isVisible, id != 687 || moodMode else{return}
+            if let action=[204:"add",680:"invite",681:"visit",682:"accept",683:"decline",684:"punch",685:"return",686:"kick",687:"gate"][id]{house.run(action,["id":value])}
+            return
+        case 205,206: if let visit=visitors.all[value]{visit.spar=id==206;visit.next=0;card.close()};return
         case 210..<(210+accessories.count):
             outfit=id-210;defaults.set(outfit,forKey:"accessory")
             let apply="document.documentElement.dataset.wear='\(outfit)'"
@@ -2998,6 +3054,7 @@ func tapPuff(_ now:Double){
 var loafUntil=0.0
 var recallUntil=0.0
 func recallCat(){
+    if glass.isVisible {glass.dismiss()}
     interacted()
     if mini {toggleMini()}
     profile.card.close()
@@ -3046,7 +3103,7 @@ var previousGesture = -1
 var nextGesture=Date.timeIntervalSinceReferenceDate+12
 var nextFidget=Date.timeIntervalSinceReferenceDate+3
 func behave(){
-    if mini || profile.card.isVisible {return}
+    if mini || profile.card.isVisible || glass.watching {return}
     guard !dragging,blockers.isEmpty,let f=NSScreen.main?.visibleFrame else{return}
     let mouse=NSEvent.mouseLocation, now=Date.timeIntervalSinceReferenceDate
     switch petIdle.poll(ProcessInfo.processInfo.systemUptime) {
@@ -3056,7 +3113,7 @@ func behave(){
     case .wait:break
     }
     if napping || now<recallUntil || now<loafUntil || now<emoteUntil {return}
-    if visit.guest != nil {visit.play(now);return}
+    if !visitors.all.isEmpty {visitors.play(now);return}
     let dock=anchor()
     if peek && dock==nil {target=home}
     peek=dock != nil
@@ -3132,7 +3189,7 @@ func behave(){
 var checkedWeb=false
 func render(){
     guard blockers.isEmpty else{return}
-    if visit.guest != nil {visit.place();visit.track()}
+    visitors.track()
     let before=panel.frame.origin
     let canRun=personality==0 && !peek && !mini && !napping && !dragging && !profile.card.isVisible
     if !dragging {
@@ -3174,7 +3231,14 @@ final class PawRoom {
     var peer="",sent=0,received=0
     var lastSeen=Date(),timer:Timer?
     var buffer=[UInt8]()
-    init(code:String,emit:@escaping(String)->Void){
+    let timed:Bool
+    func handshake(_ word:String)->String {timed ? word+"30":word}
+    func acceptsMove(_ line:String)->Bool {
+        if timed {return line.range(of:#"^(m\.[1-9][0-9]{0,7}\.[0-9]{1,3}\.[0-9]{1,3}|f\.[1-9][0-9]{0,7}\.[0-9]{1,3}|r\.[1-9][0-9]{0,7})$"#,options:.regularExpression) != nil}
+        return Int(line).map{(-1...224).contains($0) && String($0)==line} ?? false
+    }
+    init(code:String,timed:Bool=false,emit:@escaping(String)->Void){
+        self.timed=timed
         key=SymmetricKey(data:SHA256.hash(data:Data(("cp-five-key-"+code).utf8)))
         let token=SHA256.hash(data:Data(("cp-five-room-"+code).utf8)).prefix(16).map{String(format:"%02x",$0)}.joined()
         topic=Array(("cloudpaw/v1/"+token).utf8)
@@ -3202,7 +3266,7 @@ final class PawRoom {
                 if self.pingCount%4==0 {self.packet(192,[])}
                 return
             }
-            if self.subscribed {self.publish(self.ready ? "ping":self.peer.isEmpty ? "hello":"pair")}
+            if self.subscribed {self.publish(self.ready ? "ping":self.handshake(self.peer.isEmpty ? "hello":"pair"))}
         }
     }
     func read(){
@@ -3239,7 +3303,7 @@ final class PawRoom {
             case 144:
                 guard body==[0,1,0] else{fail();return}
                 subscribed=true
-                if let sharedFeed {sharedFeed("ready","")} else {publish("hello")}
+                if let sharedFeed {sharedFeed("ready","")} else {publish(handshake("hello"))}
             case 48,49:
                 if let sharedFeed {
                     guard body.count>=2 else{continue}
@@ -3269,22 +3333,25 @@ final class PawRoom {
         let parts=msg.components(separatedBy:"|")
         guard parts.count==3,parts[0].count==18,parts[0] != identity else{return}
         let other=parts[0],value=parts[2]
-        if value=="hello" && peer.isEmpty && parts[1].isEmpty {
-            peer=other;lastSeen=Date();publish("pair");return
+        if ["hello","hello30"].contains(value) && peer.isEmpty && parts[1].isEmpty {
+            peer=other;lastSeen=Date()
+            if value != handshake("hello"){publish("rules");emit("rules");stop();return}
+            publish(handshake("pair"));return
         }
-        guard parts[1]==identity,peer==other || (peer.isEmpty && value=="pair") else{return}
+        guard parts[1]==identity,peer==other || (peer.isEmpty && ["pair","pair30","rules"].contains(value)) else{return}
         peer=other;lastSeen=Date()
-        if value=="pair" {publish("ok")}
-        if !ready && (value=="pair" || value=="ok") {
-            ready=true;emit(identity<peer ? "black":"white");return
+        if !ready && (value=="rules" || (["pair","pair30"].contains(value) && value != handshake("pair"))){if value != "rules"{publish("rules")};emit("rules");stop();return}
+        if value==handshake("pair") {publish(handshake("ok"))}
+        if !ready && (value==handshake("pair") || value==handshake("ok")) {
+            ready=true;emit(handshake(identity<peer ? "black":"white"));return
         }
         guard ready else{return}
         if value=="bye" {fail();return}
         let fields=value.components(separatedBy:":")
-        guard fields.count==2,let seq=Int(fields[0]),let n=Int(fields[1]),(-1...224).contains(n) else{return}
+        guard fields.count==2,let seq=Int(fields[0]),acceptsMove(fields[1]) else{return}
         if seq<=received{return}
         guard seq==received+1 else{fail();return}
-        received=seq;emit(String(n))
+        received=seq;emit(fields[1])
     }
     func send(_ line:String){sent+=1;publish("\(sent):"+line)}
     func fail(){if !stopped {emit(ready ? "lost":"failed");stop()}}
@@ -3336,20 +3403,6 @@ let petID:String={
     return id
 }()
 
-// Only the holder of the private visit code can read the appearance reply.
-func sealVisitor(_ visitor:Visitor,_ code:String)->String? {
-    let key=SymmetricKey(data:SHA256.hash(data:Data(("visit."+code).utf8)))
-    return (try? AES.GCM.seal(Data(encoded(visitor).utf8),using:key))?.combined?.base64EncodedString()
-}
-func openVisitor(_ text:String,_ code:String)->Visitor? {
-    let key=SymmetricKey(data:SHA256.hash(data:Data(("visit."+code).utf8)))
-    guard let bytes=Data(base64Encoded:text),let box=try? AES.GCM.SealedBox(combined:bytes),
-          let data=try? AES.GCM.open(box,using:key),
-          let pet=try? JSONDecoder().decode(Visitor.self,from:data),pet.name.count<=12,
-          accessories.indices.contains(pet.appearance),(0...4).contains(pet.mood),
-          (pet.balance ?? 0)>=0,(pet.balance ?? 0)<=99_999_999,(pet.bond ?? 0)>=0,(pet.bond ?? 0)<=99_999_999 else{return nil}
-    return pet
-}
 // A whacked guest tells its own owner through an encrypted one-way note.
 func sealComplaint(_ note:Complaint,_ code:String)->String? {
     let key=SymmetricKey(data:SHA256.hash(data:Data(("complain."+code).utf8)))
@@ -3374,15 +3427,13 @@ final class Community {
         [score.count>0 ? score[0]:0,score.count>1 ? score[1]:0,score.count>2 ? score[2]:0,score.count>3 ? score[3]:0]
     }
     func ownScore()->[Int] {Community.tally(wins[handle] ?? [])}
-    var enabled = !defaults.bool(forKey:"hideFromFriends")
     var aliases=defaults.dictionary(forKey:"friendAliases") as? [String:String] ?? [:]
     var whacks=defaults.dictionary(forKey:"whackBoard") as? [String:Int] ?? [:]
-    var pendingID="",nonce=""
     var online:Bool {bus?.subscribed==true && bus?.stopped==false}
-    var previousReply=Date.distantPast
     var syncTimer:Timer?
     func start(){
         let client=PawRoom(code:"social-transport"){[weak self] _ in
+            house.run("online",["value":false]);self?.refresh()
             DispatchQueue.main.asyncAfter(deadline:.now()+12){self?.start()}
         }
         bus=client
@@ -3449,6 +3500,7 @@ final class Community {
     }
     func receive(_ path:String,_ value:String){
         if path=="ready" {
+            house.run("online",["value":blockers.isEmpty])
             sendScore();sendWhacks();scheduleSync()
             for name in localNames.prefix(100){post("shield/"+shieldHash(name),"1",keep:true)}
             refresh();return
@@ -3458,6 +3510,8 @@ final class Community {
         let id=String(pair[1])
         guard id.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)||(97...102).contains($0)}) else{return}
         switch pair[0]{
+        case "home","door":
+            if id.count==64 {house.run("packet",["route":path,"cipher":value])}
         case "shield":
             if id.count==64 && value=="1"{protect(id)}
         case "rank":
@@ -3479,19 +3533,6 @@ final class Community {
             let attacker=String(id.prefix(12)),victim=String(id.suffix(12))
             guard attacker != victim,attacker.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)}),victim.utf8.allSatisfy({(48...57).contains($0)||(65...70).contains($0)}) else{return}
             if (whacks[id] ?? 0) < n {whacks[id]=n;defaults.set(whacks,forKey:"whackBoard");refresh()}
-        case "ask":
-            guard enabled,id==digest("find."+petID),UUID(uuidString:value) != nil,Date().timeIntervalSince(previousReply)>0.6 else{return}
-            previousReply=Date()
-            let pet=Visitor(name:petName,salary:salary,sheep:sheep,frog:frog,pup:pup,milk:milk,ink:ink,wear:outfit<=5 ? outfit:0,newWear:outfit>5 ? outfit:nil,mood:personality,nonce:value,balance:wallet.balance,bond:wallet.bond)
-            if let data=sealVisitor(pet,petID){post("reply/"+id,data)}
-        case "reply":
-            guard !pendingID.isEmpty,id==digest("find."+pendingID),let pet=openVisitor(value,pendingID),pet.nonce==nonce else{return}
-            let friendID=pendingID
-            let friendHandle=String(digest("score."+friendID).prefix(12)).uppercased()
-            aliases[friendHandle]=pet.name
-            defaults.set(aliases,forKey:"friendAliases")
-            pendingID="";nonce=""
-            profile.card.close();visit.arrive(pet,handle:friendHandle,id:friendID)
         case "complain":
             guard id==digest("find."+petID),let note=openComplaint(value,petID) else{return}
             if aliases[note.handle]==nil {aliases[note.handle]=note.name;defaults.set(aliases,forKey:"friendAliases")}
@@ -3502,25 +3543,67 @@ final class Community {
         default:break
         }
     }
-    func find(_ code:String){
-        let id=code.uppercased().trimmingCharacters(in:.whitespacesAndNewlines)
-        guard id != petID,id.range(of:"^[A-F0-9]{20}$",options:.regularExpression) != nil else{notice("请填写另一只猫的 20 位 ID");return}
-        guard online else{notice("中转未连接，请稍后重试");return}
-        pendingID=id;nonce=UUID().uuidString
-        let request=nonce
-        notice("正在找这只小猫…")
-        post("ask/"+digest("find."+id),request)
-        DispatchQueue.main.asyncAfter(deadline:.now()+12){[weak self] in
-            guard let self,self.nonce==request else{return}
-            self.pendingID="";self.nonce="";self.notice("未找到，请确认 ID、在线状态和来访开关")
-        }
-    }
     func notice(_ msg:String){profile.view.evaluateJavaScript("notice("+encoded(msg)+")",completionHandler:nil)}
     func refresh(){
         if profile.card.isVisible {profile.view.evaluateJavaScript("socialUpdate(\(encoded(wins)),\(online),\(encoded(localNames)),\(encoded(whacks)))",completionHandler:nil)}
     }
 }
 let community=Community()
+
+final class HouseController {
+    let context=JSContext()!
+    private var engine:JSValue?
+    var state:[String:Any]=["friends":[],"requests":[],"guests":[],"open":false]
+    init(){
+        let stored=defaults.data(forKey:"house.identity").flatMap{try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation:$0)}
+        let identity=stored ?? Curve25519.KeyAgreement.PrivateKey()
+        if stored==nil {defaults.set(identity.rawRepresentation,forKey:"house.identity")}
+        let agree:@convention(block)(String)->String={other in
+            guard let bytes=Data(base64Encoded:other),let publicKey=try? Curve25519.KeyAgreement.PublicKey(rawRepresentation:bytes),
+                  let secret=try? identity.sharedSecretFromKeyAgreement(with:publicKey) else{return ""}
+            return secret.hkdfDerivedSymmetricKey(using:SHA256.self,salt:Data("CloudPaw/Home/v1".utf8),sharedInfo:Data("door".utf8),outputByteCount:32).withUnsafeBytes{Data($0).base64EncodedString()}
+        }
+        func boxKey(_ seed:String)->SymmetricKey {SymmetricKey(data:SHA256.hash(data:Data(("home.box.v1."+seed).utf8)))}
+        let seal:@convention(block)(String,String)->String={seed,text in (try? AES.GCM.seal(Data(text.utf8),using:boxKey(seed)).combined)?.base64EncodedString() ?? ""}
+        let open:@convention(block)(String,String)->String={seed,text in
+            guard let bytes=Data(base64Encoded:text),let box=try? AES.GCM.SealedBox(combined:bytes),let plain=try? AES.GCM.open(box,using:boxKey(seed)) else{return ""};return String(decoding:plain,as:UTF8.self)
+        }
+        let hash:@convention(block)(String)->String={digest($0)},uuid:@convention(block)()->String={UUID().uuidString}
+        context.setObject(agree,forKeyedSubscript:"agree" as NSString);context.setObject(seal,forKeyedSubscript:"seal" as NSString);context.setObject(open,forKeyedSubscript:"unbox" as NSString)
+        context.setObject(hash,forKeyedSubscript:"hash" as NSString);context.setObject(uuid,forKeyedSubscript:"uuid" as NSString)
+        let folder=PetMail.folder.deletingLastPathComponent().appendingPathComponent("Home/house.js")
+        guard let logic=try? String(contentsOf:folder,encoding:.utf8) else{return}
+        context.evaluateScript(logic)
+        let config:[String:Any]=["id":petID,"pub":identity.publicKey.rawRepresentation.base64EncodedString(),"wears":accessories.count,
+            "open":defaults.object(forKey:"house.open") as? Bool ?? !defaults.bool(forKey:"hideFromFriends"),"friends":defaults.array(forKey:"house.friends") ?? []]
+        if let api=context.evaluateScript("({agree,seal,open:unbox,hash,uuid})"){engine=context.objectForKeyedSubscript("createPetHouse")?.call(withArguments:[config,api])}
+    }
+    func run(_ type:String,_ fields:[String:Any]=[:]){
+        var event=fields;event["type"]=type;event["now"]=Date().timeIntervalSince1970*1000
+        event["pet"]=["name":petName,"skin":PetMail.theme,"wear":outfit,"mood":personality,"handle":community.handle,"balance":wallet.balance,"bond":wallet.bond] as [String:Any]
+        guard let result=engine?.call(withArguments:[event])?.toDictionary() else{return}
+        if let update=result["state"] as? [String:Any]{state=update
+            if profile.card.isVisible,let json=try? JSONSerialization.data(withJSONObject:update){profile.view.callAsyncJavaScript("houseUpdate(JSON.parse(model))",arguments:["model":String(decoding:json,as:UTF8.self)],in:nil,in:.page,completionHandler:nil)}
+        }
+        for action in result["actions"] as? [[String:Any]] ?? [] {
+            let id=action["id"] as? String ?? "",text=action["text"] as? String ?? ""
+            switch action["type"] as? String {
+            case "send":if let route=action["route"] as? String,let cipher=action["cipher"] as? String {community.post(route,cipher)}
+            case "save":if let friends=action["friends"] as? [[String:Any]] {defaults.set(friends,forKey:"house.friends");for friend in friends {if let pet=friend["pet"] as? [String:Any],let handle=pet["handle"] as? String,let name=pet["name"] as? String{community.aliases[handle]=name}};defaults.set(community.aliases,forKey:"friendAliases")}
+            case "gate":if let open=action["open"] as? Bool {defaults.set(open,forKey:"house.open");defaults.set(!open,forKey:"hideFromFriends")}
+            case "arrive":if let pet=action["pet"] as? [String:Any]{visitors.arrive(id,pet)}
+            case "remove":visitors.remove(id)
+            case "box":visitors.box(id)
+            case "swing":js("housePunch(1)")
+            case "credit":if let handle=action["handle"] as? String {community.whack(handle)}
+            case "say":named("say("+encoded(text)+",3200)")
+            case "notice":community.notice(text)
+            default:break
+            }
+        }
+    }
+}
+let house=HouseController()
 
 final class GuestInfo {
     let panel=NSPanel(contentRect:NSMakeRect(0,0,210,96),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
@@ -3574,7 +3657,7 @@ final class VisitTouch:NSView {
     override func rightMouseDown(with event:NSEvent){onRight?()}
 }
 
-final class Visit:NSObject {
+final class Visit:NSObject,WKNavigationDelegate {
     let panel=NSPanel(contentRect:NSMakeRect(0,0,224,222),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
     let page=WKWebView()
     let touch=VisitTouch()
@@ -3582,6 +3665,7 @@ final class Visit:NSObject {
     var guest:Visitor?
     var guestHandle=""
     var guestID=""
+    var tracking=false
     var hits=0
     var series=TapSeries()
     var lastTell=0.0
@@ -3592,7 +3676,7 @@ final class Visit:NSObject {
         panel.isOpaque=false;panel.backgroundColor = .clear;panel.hasShadow=false
         panel.level = .floating;panel.ignoresMouseEvents=true;panel.hidesOnDeactivate=false
         panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
-        page.setValue(false,forKey:"drawsBackground");panel.contentView=page
+        page.setValue(false,forKey:"drawsBackground");panel.contentView=page;page.navigationDelegate=self
         touch.frame=page.bounds;touch.autoresizingMask=[.width,.height]
         touch.onDown={[weak self] time in self?.clicked(time)}
         touch.onRight={[weak self] in self?.menu()}
@@ -3605,18 +3689,21 @@ final class Visit:NSObject {
         next=Date.timeIntervalSinceReferenceDate+1
         panel.ignoresMouseEvents=true
         if mini {toggleMini()}
-        hide=0;peek=false
-        target=bounded(cloudPawWindow.frame.origin)
         let html=themed(petHTML,style:pet.ink,pay:pet.salary ?? false,milkMouse:pet.milk ?? false,puppy:pet.pup ?? false,amphibian:pet.frog ?? false,lamb:pet.sheep ?? false,wear:pet.appearance)
         page.loadHTMLString(html,baseURL:nil)
         place()
     }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){
+        guard let guest else{return};page.evaluateJavaScript("window.petName="+encoded(guest.name),completionHandler:nil)
+        if !visitors.scene.isEmpty {visitors.reactOne(guestID)}
+    }
     func leave(){info.close();guest=nil;guestHandle="";guestID="";hits=0;panel.ignoresMouseEvents=true;panel.orderOut(nil);nextAction=Date.timeIntervalSinceReferenceDate+2}
     func track(){
         guard guest != nil,panel.isVisible else{panel.ignoresMouseEvents=true;return}
+        guard !tracking else{return};tracking=true
         let p=panel.mouseLocationOutsideOfEventStream
         page.evaluateJavaScript("frame(\(p.x),\(222-p.y),false,0,false,false,0,0,0,0)"){[weak self] value,_ in
-            guard let self,self.guest != nil else{return}
+            guard let self else{return};self.tracking=false;guard self.guest != nil else{return}
             self.panel.ignoresMouseEvents = value as? Bool != true
         }
     }
@@ -3631,7 +3718,7 @@ final class Visit:NSObject {
     func menu(){
         guard guest != nil,panel.isVisible else{return}
         let m=NSMenu();m.autoenablesItems=false
-        let entries:[(String,Selector)]=[("查看金币与好感值",#selector(menuInfo)),("痛扁一顿",#selector(menuBeat)),("踢走，让 TA 回家",#selector(menuKick))]
+        let entries:[(String,Selector)]=[("查看金币与好感值",#selector(menuInfo)),("痛扁一顿",#selector(menuBeat)),("回家 · 送 TA 回去",#selector(menuKick))]
         for (title,action) in entries {
             let item=NSMenuItem(title:title,action:action,keyEquivalent:"")
             item.target=self;m.addItem(item)
@@ -3646,7 +3733,7 @@ final class Visit:NSObject {
         guard let pet=guest,panel.isVisible else{return}
         interacted()
         let text="把 \(pet.name) 踢回家啦～"
-        leave()
+        house.run("kick",["id":guestID])
         named("say(\(encoded(text)),2400)")
     }
     func whack(){
@@ -3663,12 +3750,11 @@ final class Visit:NSObject {
         if hits==1 || now-lastTell>=1.2 {lastTell=now;community.complain(to:guestID,count:hits)}
         next=now+1.3
     }
+    var position=NSPoint.zero,boxingUntil=0.0
     func place(){
         guard guest != nil else{return}
         guard !mini,let f=cloudPawWindow.screen?.visibleFrame else{info.close();panel.orderOut(nil);return}
-        let p=cloudPawWindow.frame
-        let x=p.midX+(p.midX>f.midX ? -155:155)
-        panel.setFrameOrigin(NSPoint(x:x-112,y:max(f.minY,min(f.maxY-222,p.minY))))
+        if panel.frame.origin != position {panel.setFrameOrigin(position)}
         if !panel.isVisible {panel.orderFrontRegardless()}
         info.follow(near:panel.frame,visible:f)
     }
@@ -3694,7 +3780,40 @@ final class Visit:NSObject {
         turn+=1
     }
 }
-let visit=Visit()
+final class GuestHouse {
+    var all=[String:Visit](),order=[String](),nextChat=0.0,round=0,scene=""
+    func arrive(_ id:String,_ snap:[String:Any]){
+        guard blockers.isEmpty else{return}
+        guard all[id]==nil,all.count<6,let skin=snap["skin"] as? String,let name=snap["name"] as? String,let handle=snap["handle"] as? String else{return}
+        let visitor=Visitor(name:name,salary:skin=="salary",sheep:skin=="sheep",frog:skin=="frog",pup:skin=="pup",milk:skin=="milk",ink:skin=="ink",wear:snap["wear"] as? Int ?? 0,newWear:nil,mood:snap["mood"] as? Int ?? 0,nonce:"",balance:snap["balance"] as? Int,bond:snap["bond"] as? Int)
+        let seat=Visit();all[id]=seat;order.append(id);seat.position=cloudPawWindow.frame.origin;seat.arrive(visitor,handle:handle,id:id);track()
+    }
+    func remove(_ id:String){all.removeValue(forKey:id)?.leave();order.removeAll{$0==id}}
+    func track(){
+        guard !order.isEmpty,let screen=cloudPawWindow.screen else{return}
+        let area=screen.visibleFrame,home=cloudPawWindow.frame,now=Date.timeIntervalSinceReferenceDate
+        let step=min(132,max(80,(area.width-224)/3)),rise=min(125,max(80,(area.height-222)/2))
+        var used=[home.origin]
+        for id in order {guard let seat=all[id] else{continue};var point=home.origin
+            let direction:CGFloat=home.midX>area.midX ? -1:1,vertical:CGFloat=home.midY>area.midY ? -1:1
+            search:for row in [0,1,-1,2,-2,3,-3] {for column in [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6] {
+                let candidate=NSPoint(x:max(area.minX,min(area.maxX-224,home.minX+CGFloat(column)*step*direction)),y:max(area.minY,min(area.maxY-222,home.minY+CGFloat(row)*rise*vertical)))
+                if used.allSatisfy({hypot($0.x-candidate.x,$0.y-candidate.y)>72}){point=candidate;break search}
+            }}
+            used.append(point);seat.position=now<seat.boxingUntil ? NSPoint(x:home.minX+direction*69,y:home.minY):point;seat.place();seat.track()
+        }
+    }
+    func play(_ now:Double){guard scene.isEmpty,now>=nextChat,!order.isEmpty else{return};nextChat=now+2;round=(round+1)%order.count;all[order[round]]?.play(now)}
+    func box(_ id:String){guard let seat=all[id] else{return};seat.boxingUntil=Date.timeIntervalSinceReferenceDate+0.65;track();let dir=seat.panel.frame.midX>cloudPawWindow.frame.midX ? -1:1
+        seat.page.evaluateJavaScript("housePunch(\(dir))",completionHandler:nil);js("housePunch(\(dir),true)")
+    }
+    func reactOne(_ id:String){guard let slot=order.firstIndex(of:id),let seat=all[id],!scene.isEmpty else{return};let dir=seat.panel.frame.midX<cloudPawWindow.frame.midX ? 1:-1
+        seat.page.evaluateJavaScript("houseScene(\(encoded(scene)),\(slot),\(dir))",completionHandler:nil)
+    }
+    func react(_ effect:String){scene=effect;order.forEach(reactOne);if !order.isEmpty && ["coins","shatter"].contains(effect){named("houseScene(\(encoded(effect)),1,-1)")}}
+    func endScene(){guard !scene.isEmpty else{return};scene="";for seat in all.values {seat.page.evaluateJavaScript("endSkyWatch()",completionHandler:nil)}}
+}
+let visitors=GuestHouse()
 
 // Both games are silent. Block media loads even if future markup includes a media element.
 func gamePage(_ html:String)->String {
@@ -3891,6 +4010,9 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
     let window=NSWindow(contentRect:NSMakeRect(0,0,490,640),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
     let page=WKWebView()
     var room:PawRoom?
+    var pulse:Timer?
+    func stopPulse(){pulse?.invalidate();pulse=nil}
+    func leave(){stopPulse();room?.stop();room=nil}
     override init(){
         super.init()
         window.title="CloudPaw  ·  五子棋"
@@ -3907,9 +4029,16 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
         window.deminiaturize(nil)
         window.makeKeyAndOrderFront(nil)
     }
-    func windowWillClose(_ notification:Notification){room?.stop();room=nil}
+    func windowWillClose(_ notification:Notification){leave();page.loadHTMLString("",baseURL:nil)}
     func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage){
-        guard let text=message.body as? String else{return}
+        guard message.frameInfo.isMainFrame,let text=message.body as? String else{return}
+        if text=="clock:off" {stopPulse();return}
+        if text=="clock:on" {
+            guard room?.ready==true,room?.timed==true,pulse==nil else{return}
+            let timer=Timer(timeInterval:0.25,repeats:true){[weak self] _ in self?.page.evaluateJavaScript("clockTick()",completionHandler:nil)}
+            pulse=timer;RunLoop.main.add(timer,forMode:.common);return
+        }
+        if text=="clock:warn" {if room?.ready==true && room?.timed==true {named("say('五子棋快落子啦，剩余不超过 15 秒～',3000)")};return}
         if text=="netWin" {if room?.ready==true {community.award(1)};return}
         if text=="netLose" {if room?.ready==true {community.award(1,loss:true)};return}
         if text.hasPrefix("copy:"){
@@ -3918,16 +4047,17 @@ final class FiveWindow:NSObject,NSWindowDelegate,WKScriptMessageHandler {
             page.evaluateJavaScript("copied()",completionHandler:nil);return
         }
         if text.hasPrefix("excel:"){defaults.set(text=="excel:1",forKey:"fiveExcel");return}
-        if text=="leave" {room?.stop();room=nil;return}
-        if text.hasPrefix("join:"){
-            let code=String(text.dropFirst(5))
+        if text=="leave" {leave();return}
+        if text.hasPrefix("join:") || text.hasPrefix("join30:"){
+            let timed=text.hasPrefix("join30:"),code=String(text.dropFirst(timed ? 7:5))
             guard code.range(of:"^[A-Z0-9]{4,12}$",options:.regularExpression) != nil else{return}
-            room?.stop()
-            let next=PawRoom(code:code){ [weak self] event in
-                self?.page.evaluateJavaScript("receive('\(event)')",completionHandler:nil)
+            leave()
+            let next=PawRoom(code:code,timed:timed){ [weak self] event in
+                if ["lost","failed","rules"].contains(event){self?.stopPulse()}
+                self?.page.evaluateJavaScript("receive("+encoded(event)+")",completionHandler:nil)
             }
             room=next;next.start()
-        } else if let n=Int(text),(-1...224).contains(n),room?.ready==true {room?.send(String(n))}
+        } else if let room,room.ready,room.acceptsMove(text) {room.send(text)}
     }
 }
 let fiveHTML=#"""
@@ -3943,7 +4073,8 @@ form[hidden]{display:none}input{flex:1;min-width:0;text-transform:uppercase;-web
 #side.b{background:#2b2530;border-color:#2b2530;color:#fff}
 #side.w{background:#fff;border-color:#b9aaa4;color:#423342}
 #board{margin:auto;width:min(92vw,calc(100vh - 160px));aspect-ratio:1;display:grid;grid-template-columns:repeat(15,1fr);position:relative;background:#f7dfbf;border-radius:15px;box-shadow:inset 0 0 0 1px #e4c198,0 5px 14px #96604c12}
-.lan #board{width:min(92vw,calc(100vh - 210px))}
+.lan #board{width:min(92vw,calc(100vh - 248px))}
+#rules{min-height:28px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}#rules[hidden]{display:none}#rules input{vertical-align:middle}#clock{font-variant-numeric:tabular-nums}#clock.urgent{font-weight:700;text-decoration:underline}
 #sheet{display:contents}
 #cols,#rows{display:none}
 #board:before{content:'';position:absolute;inset:3.333%;background:linear-gradient(#ac8058 1px,transparent 1px),linear-gradient(90deg,#ac8058 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 14);border-right:1px solid #ac8058;border-bottom:1px solid #ac8058;pointer-events:none}
@@ -3982,7 +4113,7 @@ body.excel{background:#f6f8fa;color:#1f2933}
 .excel button,.excel input{border-color:#b5bec8;border-radius:5px;background:#fff;color:#1f2933}
 .excel button:hover,.excel .on{background:#e6f4ea;border-color:#217346;color:#17603a}
 .excel #sheet{display:grid;grid-template-columns:22px 1fr;grid-template-rows:22px 1fr;width:min(92vw,calc(100vh - 160px));aspect-ratio:1;margin:auto;background:#eef1f4;border:1px solid #b5bec8;border-radius:4px;box-shadow:0 5px 14px #96604c12;overflow:hidden}
-.lan.excel #sheet{width:min(92vw,calc(100vh - 210px))}
+.lan.excel #sheet{width:min(92vw,calc(100vh - 248px))}
 .excel #sheet:before{content:'';grid-column:1;grid-row:1;background:linear-gradient(to bottom right,transparent 46%,#8d99a6 46% 54%,transparent 54%),#eef1f4;border-right:1px solid #b5bec8;border-bottom:1px solid #b5bec8}
 .excel #cols{display:grid;grid-column:2;grid-row:1;grid-template-columns:repeat(15,1fr);background:#eef1f4}
 .excel #rows{display:grid;grid-column:1;grid-row:2;grid-template-rows:repeat(15,1fr);background:#eef1f4}
@@ -4004,7 +4135,8 @@ body.excel{background:#f6f8fa;color:#1f2933}
 </style>
 <header><b>五子棋</b><span id="side"></span><button id="solo" class="on">单机</button><button id="net">联网</button></header>
 <form hidden><input placeholder="房间码 · 建议 10–12 位随机字母数字" maxlength="12" autocomplete="off" aria-label="房间码"><button id="invite" type="button">复制邀请信息</button><button id="join">配对</button></form>
-<div id="msg"></div><div id="sheet"><div id="cols"></div><div id="rows"></div><div id="board"></div></div>
+<div id="rules" hidden><label title="双方选择相同规则；剩余 15 秒提醒一次，超时判负"><input id="timed" type="checkbox"> 每手限时 30 秒</label><span id="clock"></span></div>
+<div id="msg" role="status"></div><div id="sheet"><div id="cols"></div><div id="rows"></div><div id="board"></div></div>
 <footer><span id="count"></span><button id="undo">悔棋</button><button id="again">重新开始</button><button id="look" type="button">Excel 棋盘</button></footer>
 <script>
 const $=id=>document.getElementById(id),send=v=>webkit.messageHandlers.five.postMessage(String(v))
@@ -4024,6 +4156,30 @@ function look(){
 }
 $('look').onclick=()=>{excel=!excel;send('excel:'+(excel?'1':'0'));look()}
 let board,moves,win,me=1,lan=false,connected=false,waiting=false,ai,mine=false,theirs=false
+let timed=false,round=0,flagged=0,deadline=null,warned=false
+function stopClock(){
+ if(deadline!==null)send('clock:off')
+ deadline=null;warned=false;$('clock').textContent='';$('clock').classList.remove('urgent')
+}
+function beginTurn(){
+ if(!lan||!timed||!connected||over()){stopClock();return}
+ if(deadline===null)send('clock:on')
+ deadline=performance.now()+30000;warned=false;clockTick()
+}
+function clockTick(){
+ if(deadline===null)return
+ const left=Math.max(0,Math.ceil((deadline-performance.now())/1000)),myTurn=turn()===me
+ if(!left&&myTurn){send(`f.${round}.${moves.length}`);endOnTime(me);return}
+ const label=left?(myTurn?'你的回合':'对方回合')+' · '+left+' 秒':'等待对方确认落子或超时…'
+ if($('clock').textContent!==label)$('clock').textContent=label
+ $('clock').classList.toggle('urgent',myTurn&&left<=15)
+ if(myTurn&&left<=15&&!warned){warned=true;$('msg').textContent='落子提醒：本手剩余不超过 15 秒';send('clock:warn')}
+}
+function endOnTime(loser){
+ if(!connected||!timed||over()||loser!==turn())return
+ flagged=loser;stopClock();send(loser===me?'netLose':'netWin');draw()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)clockTick()})
 const dirs=[[1,0],[0,1],[1,1],[1,-1]]
 function ray(i,dx,dy,p){
  let x=i%15+dx,y=Math.floor(i/15)+dy,line=[]
@@ -4054,36 +4210,41 @@ function best(){
  return choice
 }
 function reset(){
- clearTimeout(ai);board=Array(225).fill(0);moves=[];win=[];mine=theirs=false;draw()
+ clearTimeout(ai);board=Array(225).fill(0);moves=[];win=[];mine=theirs=false;flagged=0;beginTurn();draw()
 }
 function turn(){return moves.length%2+1}
-function over(){return win.length>0||moves.length===225}
+function over(){return flagged!==0||win.length>0||moves.length===225}
 function put(i,p){
  if(!Number.isInteger(i)||i<0||i>=225||board[i]||over()||p!==turn())return false
  board[i]=p;moves.push(i)
  win=lines(i,p).find(a=>a.stones.length>=5)?.stones||[]
  if(lan&&win.length)send(p===me?'netWin':'netLose')
- draw();return true
+ beginTurn();draw();return true
 }
 function draw(){
  cells.forEach((c,i)=>c.className=(board[i]===1?'b':board[i]===2?'w':[48,56,112,168,176].includes(i)?'star':'')+(moves.at(-1)===i?' last':'')+(win.includes(i)?' win':''))
  const stone=me===1?'● 黑子':'○ 白子',myTurn=turn()===me
  $('count').textContent=stone+' · '+moves.length+' 手'
- $('side').textContent=lan&&!connected?'配对后定黑白':(myTurn?'即将落子 ':'你执 ')+stone
+ $('side').textContent=lan&&!connected?'配对后定黑白':(myTurn&&!over()?'即将落子 ':'你执 ')+stone
  $('side').className=me===1?'b':'w'
  $('undo').hidden=lan;$('undo').disabled=!moves.length||over()
  $('again').disabled=lan&&(!connected||mine)
  $('again').textContent=lan?(mine?'等待同意':theirs?'同意重开':'申请重开'):'重新开始'
  $('msg').textContent=lan&&!connected?'EMQX 公共中转 · 双方输入同一随机长码':win.length?(turn()!==me?'你赢啦！':'对方获胜'):over()?'平局':myTurn?(lan?'轮到你了 · 即将落子 ':'轮到你 · 即将落子 ')+stone:lan?'等待对方落子 · 你执 '+stone:'猫咪思考中… · 你执 '+stone
+ if(flagged)$('msg').textContent=flagged===me?'你超时未落子，本局判负':'对方超时未落子，你赢啦！'
+ else if(connected&&warned&&myTurn&&!over())$('msg').textContent='落子提醒：本手剩余不超过 15 秒'
 }
 function play(i){
+ clockTick()
+ const ply=moves.length
  if(lan&&!connected||!put(i,me))return
- if(lan)send(i)
+ if(lan)send(timed?`m.${round}.${ply}.${i}`:i)
  else if(!over())ai=setTimeout(()=>put(best(),2),320)
 }
 function mode(network){
- send('leave');lan=network;connected=waiting=false;me=1
+ stopClock();send('leave');lan=network;connected=waiting=timed=false;me=1;round=0
  document.body.classList.toggle('lan',lan);form.hidden=!lan
+ $('rules').hidden=!lan;$('timed').disabled=false
  $('solo').classList.toggle('on',!lan);$('net').classList.toggle('on',lan)
  code.disabled=false;$('invite').disabled=false;$('join').textContent='配对';reset()
  if(lan)code.focus()
@@ -4091,8 +4252,8 @@ function mode(network){
 $('solo').onclick=()=>{if(lan)mode(false)}
 $('net').onclick=()=>{if(!lan)mode(true)}
 function pair(k){
- reset();waiting=true;code.disabled=true;$('invite').disabled=true;$('join').textContent='取消'
- $('msg').textContent='正在通过公网寻找棋友…';send('join:'+k)
+ reset();timed=$('timed').checked;waiting=true;code.disabled=$('timed').disabled=$('invite').disabled=true;$('join').textContent='取消'
+ $('msg').textContent='正在配对 · 双方须选择相同规则';send((timed?'join30:':'join:')+k)
 }
 function inviteCode(){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(10)
@@ -4103,7 +4264,7 @@ $('invite').onclick=()=>{
  if(waiting||connected)return
  const k=inviteCode()
  code.value=k
- send('copy:来和我下五子棋吧！打开 CloudPaw → 右键 → 小游戏 → 五子棋 → 联网，输入房间码：'+k)
+ send('copy:来和我下五子棋吧！打开 CloudPaw → 小游戏 → 五子棋 → 联网，选择'+($('timed').checked?'每手限时 30 秒（剩 15 秒提醒，超时判负）':'不限时（不勾选倒计时）')+'，输入房间码：'+k)
  pair(k)
 }
 function copied(){$('invite').textContent='✓ 已复制';setTimeout(()=>$('invite').textContent='复制邀请信息',1600)}
@@ -4117,21 +4278,26 @@ form.onsubmit=e=>{
 function receive(v){
  if(!lan)return
 
- if(v==='lost'||v==='failed'){
-   connected=waiting=false;code.disabled=false;$('invite').disabled=false;$('join').textContent='重新配对';draw()
-   $('msg').textContent=v==='lost'?'连接断开，请重新配对':'连接失败，请检查网络或稍后重试';return
+ if(v==='lost'||v==='failed'||v==='rules'){
+   stopClock();connected=waiting=timed=false;code.disabled=$('timed').disabled=$('invite').disabled=false;$('join').textContent='重新配对';draw()
+   $('msg').textContent=v==='rules'?'限时规则不同，请双方选择相同规则后重新配对':v==='lost'?'连接断开，请重新配对':'连接失败，请检查网络或稍后重试';return
  }
- if(waiting&&(v==='black'||v==='white')){
-   connected=true;waiting=false;me=v==='black'?1:2;$('join').textContent='离开';reset();return
+ if(waiting&&(timed?['black30','white30']:['black','white']).includes(v)){
+   connected=true;waiting=false;me=v.startsWith('black')?1:2;round=1;$('join').textContent='离开';reset();return
  }
  if(!connected)return
- if(v==='-1'){theirs=true;if(mine)reset();else draw();return}
- put(Number(v),3-me)
+ clockTick()
+ if(v===(timed?`r.${round}`:'-1')){theirs=true;if(mine){round++;reset()}else draw();return}
+ if(timed){
+   if(v===`f.${round}.${moves.length}`){endOnTime(3-me);return}
+   const match=/^m\.(\d+)\.(\d+)\.(\d{1,3})$/.exec(v)
+   if(match&&Number(match[1])===round&&Number(match[2])===moves.length)put(Number(match[3]),3-me)
+ }else if(/^\d{1,3}$/.test(v))put(Number(v),3-me)
 }
 $('again').onclick=()=>{
  if(!lan)return reset()
  if(!connected||mine)return
- mine=true;send(-1);if(theirs)reset();else draw()
+ clockTick();mine=true;send(timed?`r.${round}`:-1);if(theirs){round++;reset()}else draw()
 }
 $('undo').onclick=()=>{
  if(lan||!moves.length||over())return
@@ -4297,13 +4463,16 @@ let tickets=Tickets()
 
 let fiveWindow=FiveWindow()
 // A separate nonactivating panel keeps the effect transparent to mouse events.
-final class GlassEffect {
+final class GlassEffect:NSObject,WKNavigationDelegate {
     let overlay=NSPanel(contentRect:NSMakeRect(0,0,840,680),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
     let page=WKWebView()
     var cleanup:DispatchWorkItem?
     var scenePanel:NSPanel?
+    private var pending:Scene?
+    private(set) var watching=false
     var isVisible:Bool {overlay.isVisible || scenePanel != nil}
-    init(){
+    override init(){
+        super.init()
         overlay.isOpaque=false
         overlay.backgroundColor = .clear
         overlay.hasShadow=false
@@ -4318,17 +4487,31 @@ final class GlassEffect {
     func dismiss(){
         cleanup?.cancel()
         cleanup=nil
+        pending=nil
+        visitors.endScene()
+        if watching {watching=false;js("endSkyWatch()")}
+        if let effect=scenePanel?.contentView as? WKWebView {effect.navigationDelegate=nil;effect.stopLoading()}
         scenePanel?.orderOut(nil)
+        scenePanel?.contentView=nil
         scenePanel=nil
         overlay.orderOut(nil)
         page.evaluateJavaScript("stopGlass()",completionHandler:nil)
     }
-    enum Scene:String {case coins,shatter}
+    enum Scene:String {case coins,shatter,meteors,snow
+        var watches:Bool {self == .meteors || self == .snow}
+    }
+    func expire(_ screen:NSPanel,after seconds:Double){
+        cleanup?.cancel()
+        let work=DispatchWorkItem{[weak self,weak screen] in
+            guard let self,let screen,self.scenePanel===screen else{return};self.dismiss()
+        }
+        cleanup=work;DispatchQueue.main.asyncAfter(deadline:.now()+seconds,execute:work)
+    }
     func playFullScreen(_ scene:Scene){
-        guard !napping,!dragging,panel.isOnActiveSpace,let display=panel.screen else{return}
+        guard !napping,!dragging,blockers.isEmpty,cloudPawWindow.isVisible,cloudPawWindow.isOnActiveSpace,let display=cloudPawWindow.screen else{return}
+        guard wallet.balance>=1 else{named("say('这个动作需要 1 金币，攒够再来吧～')");return}
         dismiss()
-        let start=Int64(Date().timeIntervalSince1970*1000)+200
-        let html="<!doctype html><html data-scene='\(scene.rawValue)' data-start='\(start)' data-ink='\(ink)'>"+screenEffectHTML
+        let html="<!doctype html><html data-scene='\(scene.rawValue)' data-ink='\(ink)'>"+screenEffectHTML
         let screen=NSPanel(contentRect:display.frame,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         screen.isOpaque=false;screen.backgroundColor = .clear;screen.hasShadow=false
         screen.ignoresMouseEvents=true;screen.hidesOnDeactivate=false
@@ -4338,25 +4521,58 @@ final class GlassEffect {
         let effect=WKWebView(frame:NSRect(origin:.zero,size:display.frame.size))
         effect.setValue(false,forKey:"drawsBackground")
         screen.contentView=effect
-        scenePanel=screen
+        scenePanel=screen;pending=scene;effect.navigationDelegate=self
+        expire(screen,after:8)
         effect.loadHTMLString(html,baseURL:nil)
-        screen.orderFrontRegardless()
-        let work=DispatchWorkItem{[weak self] in self?.dismiss()}
-        cleanup=work
-        DispatchQueue.main.asyncAfter(deadline:.now()+5.5,execute:work)
+    }
+    func webView(_ effect:WKWebView,didFinish navigation:WKNavigation!){
+        guard let screen=scenePanel,screen.contentView===effect,let scene=pending else{return}
+        pending=nil
+        let bounds=screen.frame
+        guard let display=cloudPawWindow.screen,display.frame==bounds else{dismiss();return}
+        var pet=cloudPawWindow.frame
+        if scene.watches {
+            let visible=display.visibleFrame
+            pet.origin=NSPoint(x:max(visible.minX,min(pet.minX,visible.maxX-pet.width)),y:max(visible.minY,min(pet.minY,visible.maxY-pet.height)))
+        }
+        let x=(pet.midX-bounds.minX)/bounds.width,y=(bounds.maxY-pet.maxY+160)/bounds.height
+        effect.callAsyncJavaScript("return startScene(petX,petY)",arguments:["petX":x,"petY":y],in:nil,in:.page){[weak self,weak screen] result in
+            guard let self,let screen,self.scenePanel===screen else{return}
+            guard case .success(let value)=result,let duration=value as? Double,(1...12).contains(duration),
+                  !napping,!dragging,blockers.isEmpty,cloudPawWindow.isVisible,cloudPawWindow.isOnActiveSpace,cloudPawWindow.screen?.frame==screen.frame else{self.dismiss();return}
+            guard wallet.debit(1) else{self.dismiss();named("say('这个动作需要 1 金币，攒够再来吧～')");return}
+            defaults.set(wallet.ledger,forKey:"pawCoins")
+            if profile.card.isVisible {profile.refresh()}
+            if scene.watches {
+                if mini {toggleMini()}
+                peek=false;hide=0;askingUntil=0;loafUntil=0;target=pet.origin;cloudPawWindow.setFrameOrigin(pet.origin)
+                self.watching=true
+                named("watchSky('\(scene.rawValue)',\(x<0.5 ? 1:-1))")
+            }
+            visitors.react(scene.rawValue);screen.orderFrontRegardless();self.expire(screen,after:duration+0.2)
+        }
+    }
+    func webView(_ effect:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error){
+        if scenePanel?.contentView===effect {dismiss()}
+    }
+    func webView(_ effect:WKWebView,didFail navigation:WKNavigation!,withError error:Error){
+        if scenePanel?.contentView===effect {dismiss()}
+    }
+    func webViewWebContentProcessDidTerminate(_ effect:WKWebView){
+        if scenePanel?.contentView===effect {dismiss()}
     }
     func play(_ smash:Bool){
         guard !napping,!dragging else{return}
         if mini {toggleMini()}
         dismiss()
         peek=false;hide=0;askingUntil=0;loafUntil=0
-        target=bounded(panel.frame.origin)
-        panel.setFrameOrigin(target)
+        target=bounded(cloudPawWindow.frame.origin)
+        cloudPawWindow.setFrameOrigin(target)
         let duration=smash ? 4.6:2.6
         emoteUntil=Date.timeIntervalSinceReferenceDate+duration
         nextAction=emoteUntil
-        let dir=panel.frame.midX > (panel.screen?.visibleFrame.midX ?? 0) ? -1:1
-        let impact=NSPoint(x:panel.frame.midX+CGFloat(dir)*31,y:target.y+66)
+        let dir=cloudPawWindow.frame.midX > (cloudPawWindow.screen?.visibleFrame.midX ?? 0) ? -1:1
+        let impact=NSPoint(x:cloudPawWindow.frame.midX+CGFloat(dir)*31,y:target.y+66)
         overlay.setFrameOrigin(NSPoint(x:impact.x-420,y:impact.y-340))
         overlay.orderFrontRegardless()
         page.evaluateJavaScript("playGlass(\(smash),\(dir),\(ink),\(milk),\(salary),\(pup),\(frog))",completionHandler:nil)
@@ -4466,7 +4682,7 @@ let screenEffectHTML=#"""
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <style>html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;pointer-events:none}canvas{display:block}</style>
 <canvas aria-hidden="true"></canvas><script>
-const {scene,start,ink}=document.documentElement.dataset, mono=ink==='true'
+const {scene,ink}=document.documentElement.dataset, mono=ink==='true'
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const canvas=document.querySelector('canvas'), brush=canvas.getContext('2d')
 const width=innerWidth,height=innerHeight,scale=Math.min(devicePixelRatio||1,2,3200/Math.max(width,height))
@@ -4533,16 +4749,67 @@ function breakDarkness(){
    }
  }
 }
-const coins=scene==='coins',paint=coins?coinRain():breakDarkness(),duration=coins?4.5:3.25
-const offset=performance.now()+Number(start)-Date.now()
+function meteorRain(){
+ const span=Math.hypot(width,height),stars=Array.from({length:reduced?16:48},()=>[Math.random()*width,Math.random()*height,range(.7,1.6)])
+ const shower=Array.from({length:reduced?12:36},(_,index)=>({x:range(-.15,.99)*width,y:range(-.25,.8)*height,at:.2+index/(reduced?12:36)*5.8,life:range(.55,1.2),length:span*range(.018,.06)}))
+ function streak(x,y,dx,dy,tail,alpha,big){
+   const angle=Math.atan2(dy,dx);brush.save();brush.translate(x,y);brush.rotate(angle);brush.globalAlpha=alpha
+   const glow=brush.createLinearGradient(-tail,0,0,0);glow.addColorStop(0,'rgba(158,193,255,0)');glow.addColorStop(.72,mono?'#b5b5b5':'#9ecffd');glow.addColorStop(1,mono?'white':'#fff2b7')
+   brush.fillStyle=glow;brush.beginPath();brush.moveTo(-tail,0);brush.lineTo(-2,big?4.5:1.5);brush.lineTo(1,0);brush.lineTo(-2,big?-4.5:-1.5);brush.closePath();brush.fill()
+   brush.fillStyle='#fff';brush.beginPath();brush.arc(0,0,big?4.2:1.5,0,turn);brush.fill()
+   if(big){brush.strokeStyle=mono?'#ddd':'#fff2bd';brush.lineWidth=1.2;brush.beginPath();brush.moveTo(-9,0);brush.lineTo(9,0);brush.moveTo(0,-8);brush.lineTo(0,8);brush.stroke()}
+   brush.restore()
+ }
+ return time=>{
+   const fade=unit(time/.8)*unit((7.5-time)/1.1)
+   brush.save();brush.globalAlpha=fade*(reduced?.14:.29);brush.fillStyle=mono?'#252525':'#1b2748';brush.fillRect(0,0,width,height)
+   brush.fillStyle='#fff';brush.globalAlpha=fade*.6
+   for(const [x,y,radius] of stars){brush.beginPath();brush.arc(x,y,radius,0,turn);brush.fill()}brush.restore()
+   for(const star of shower){const progress=(time-star.at)/star.life;if(progress<0||progress>1)continue
+     streak(star.x+progress*width*.30,star.y+progress*height*.26,width*.30,height*.26,star.length,fade*Math.sin(Math.PI*progress)*.88,false)}
+   const flight=(time-2.25)/2.5
+   if(flight>=0&&flight<=1)streak(width*(-.15+1.3*flight),height*(.18+.64*flight),width*1.3,height*.64,span*(reduced?.085:.19),Math.min(1,flight*7,(1-flight)*7),true)
+ }
+}
+function foldedPlane(time,anchorX,anchorY){
+ const progress=unit((time-1.6)/3.9),fromLeft=anchorX>=width/2,side=fromLeft?1:-1
+ const startX=fromLeft?-36:width+36,endX=Math.min(width-24,Math.max(24,anchorX-side*32)),endY=Math.min(height-28,Math.max(36,anchorY-48))
+ const startY=Math.max(18,endY-height*.32),arc=Math.min(68,height*.1)*(reduced?.3:1)
+ const eased=1-(1-progress)**2,x=startX+(endX-startX)*eased,y=startY+(endY-startY)*eased+Math.sin(eased*turn)*arc
+ const slope=(endY-startY+arc*turn*Math.cos(eased*turn))/Math.max(1,Math.abs(endX-startX))
+ if(time<1.6||time>=6.8)return
+ brush.save();brush.translate(x,y);brush.scale(side,1);brush.rotate(Math.atan(slope));brush.globalAlpha=unit((6.8-time)/.95)
+ function fold(points,color){brush.fillStyle=color;brush.strokeStyle=mono?'#555':'#667a90';brush.lineWidth=1.2;brush.beginPath();points.forEach(([px,py],i)=>i?brush.lineTo(px,py):brush.moveTo(px,py));brush.closePath();brush.fill();brush.stroke()}
+ fold([[-19,-11],[24,-3],[-9,2]],'#fffdf6');fold([[-9,2],[24,-3],[-7,12]],mono?'#aaa':'#a8bdce');fold([[-4,5],[24,-3],[-16,14]],mono?'#eee':'#e4edf5');brush.restore()
+}
+function snowfall(anchorX,anchorY){
+ const flakes=Array.from({length:Math.min(reduced?45:175,Math.max(28,Math.round(width*height/(reduced?30000:11500))))},()=>({x:range(-14,width+14),y:range(-.15,1)*height,r:range(1.4,5.3),speed:range(23,73)*(reduced?.55:1),phase:range(0,turn)}))
+ return time=>{
+   const fade=unit(time/.85)*unit((8-time)/1.1)
+   for(const flake of flakes){const x=flake.x+Math.sin(time*.8+flake.phase)*11,y=((flake.y+height+time*flake.speed)%(height+16))-8
+     brush.save();brush.translate(x,y);brush.rotate(flake.phase+time*.22);brush.globalAlpha=fade*(flake.r<3?.62:.9)
+     if(flake.r<3){brush.fillStyle=mono?'#eee':'#e6eff7';brush.beginPath();brush.arc(0,0,flake.r,0,turn);brush.fill()}
+     else{brush.beginPath();for(let arm=0;arm<6;arm++){brush.moveTo(0,0);brush.lineTo(flake.r,0);brush.moveTo(flake.r*.58,0);brush.lineTo(flake.r*.82,-flake.r*.24);brush.rotate(turn/6)}
+       brush.strokeStyle=mono?'#888':'#a5bacb';brush.lineWidth=2.4;brush.stroke();brush.strokeStyle='#fff';brush.lineWidth=1.2;brush.stroke()}
+     brush.restore()
+   }
+   foldedPlane(time,anchorX,anchorY)
+ }
+}
+const durations={coins:4.5,shatter:3.25,meteors:7.5,snow:8}
+let paint=null,offset=0
+function startScene(petX,petY){
+ if(paint||!Object.hasOwn(durations,scene)||!brush)return 0
+ paint=scene==='coins'?coinRain():scene==='shatter'?breakDarkness():scene==='meteors'?meteorRain():snowfall(unit(petX)*width,unit(petY)*height)
+ offset=performance.now();requestAnimationFrame(frame);return durations[scene]
+}
 function frame(now){
  const time=(now-offset)/1000
  brush.clearRect(0,0,width,height)
- if(time>=duration)return
+ if(!paint||time>=durations[scene])return
  if(time>=0)paint(time)
  requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
 </script></html>
 """#
 let glass=GlassEffect()
@@ -4572,7 +4839,7 @@ final class Actions:NSObject, NSMenuDelegate {
                 item.target=self
             }
         }
-        group("表情与动作",[("来财来财",25),("击破黑暗",26),("轻敲屏幕",22),("敲碎屏幕",23)]+(milk ? [] : [("摊成一团",5)])+emotes.indices.map{(emotes[$0],(emoteIDs[$0]>100 ? 400:100)+emoteIDs[$0])})
+        group("表情与动作",[("来财来财 · 1 金币",25),("击破黑暗 · 1 金币",26),("一起来看流星雨 · 1 金币",27),("下雪了 · 1 金币",28),("轻敲屏幕",22),("敲碎屏幕",23)]+(milk ? [] : [("摊成一团",5)])+emotes.indices.map{(emotes[$0],(emoteIDs[$0]>100 ? 400:100)+emoteIDs[$0])})
         group("形象",[(ink || salary || milk || pup || frog || sheep ? "果冻猫":"✓ 果冻猫",70),(ink ? "✓ 线条小猫":"线条小猫",71),(salary ? "✓ 薪资猫":"薪资猫",72),(milk ? "✓ 奶茶鼠":"奶茶鼠",73),(pup ? "✓ 大耳狗":"大耳狗",74),(frog ? "✓ 奶蛙":"奶蛙",75),(sheep ? "✓ 美美绵绵":"美美绵绵",76)])
         add(PetMail.title+(PetMail.unread ? "  •":""),209)
         group("小游戏",[("五子棋",20),("工作受气包",21),("让人暴躁的工单",24)])
@@ -4602,7 +4869,7 @@ final class Actions:NSObject, NSMenuDelegate {
     @objc func choose(_ item:NSMenuItem){
         interacted()
         let id=item.tag
-        if glass.isVisible {glass.dismiss()}
+        if !(25...28).contains(id) && glass.isVisible {glass.dismiss()}
         switch id {
         case 209: MailWindow.shared.show()
         case 208: checkRelease(manual:true)
@@ -4650,13 +4917,15 @@ final class Actions:NSObject, NSMenuDelegate {
         case 22,23: glass.play(id==23)
         case 25: glass.playFullScreen(.coins)
         case 26: glass.playFullScreen(.shatter)
+        case 27: glass.playFullScreen(.meteors)
+        case 28: glass.playFullScreen(.snow)
         case 24: tickets.show()
         case 21: breakWindow.show()
         case 20: fiveWindow.show()
         case 9: recallCat()
         case 7: toggleMini()
         case 8: if mini {toggleMini()};profile.show()
-        case 6: recordShift();save();app.terminate(nil)
+        case 6: house.run("clear");recordShift();save();app.terminate(nil)
         case 10...15:
             if id != 15 {defaults.set(id-10,forKey:"personality")}
             defaults.set(id != 15,forKey:"fixedMood")
@@ -4799,13 +5068,14 @@ final class Touch:NSView {
 panel.contentView!.addSubview(Touch(frame:panel.contentView!.bounds))
 if let r=NSScreen.main?.visibleFrame {home=NSPoint(x:r.maxX-260,y:r.minY+10)}
 target=home;panel.setFrameOrigin(home);display();panel.orderFrontRegardless()
-let clockTimer=Timer.scheduledTimer(withTimeInterval:1,repeats:true){_ in tick()}
+house.run("state")
+let clockTimer=Timer.scheduledTimer(withTimeInterval:1,repeats:true){_ in tick();house.run("tick")}
 let behaviorTimer=Timer.scheduledTimer(withTimeInterval:0.15,repeats:true){_ in behave()}
 let frameTimer=Timer(timeInterval:1/30,repeats:true){_ in render()}
 RunLoop.main.add(frameTimer,forMode:.common)
 signal(SIGTERM,SIG_IGN)
 let stopSignal=DispatchSource.makeSignalSource(signal:SIGTERM,queue:.main)
-stopSignal.setEventHandler {recordShift();save();defaults.synchronize();app.terminate(nil)}
+stopSignal.setEventHandler {house.run("clear");recordShift();save();defaults.synchronize();app.terminate(nil)}
 stopSignal.resume()
 community.start()
 if Bundle.main.bundleIdentifier=="local.cloudpaw.pet" {
